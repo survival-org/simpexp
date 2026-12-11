@@ -48,7 +48,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/adibender/simpexp/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/survival-org/simpexp/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -63,12 +63,12 @@
 <p>Each transition is specified by a formula for its log-hazard. Because the hazards are piecewise constant by construction, waiting times are drawn by inverting the cumulative hazard in closed form, and the realised transition is drawn with probabilities proportional to the transition-specific hazards inside the interval in which the event falls. No quadrature, no interpolated inverse, no rejection sampling — the grid is part of the model, not a tuning parameter.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
-<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"adibender/simpexp"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"survival-org/simpexp"</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="three-interfaces-one-engine">Three interfaces, one engine<a class="anchor" aria-label="anchor" href="#three-interfaces-one-engine"></a>
 </h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://adibender.github.io/simpexp/">simpexp</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://survival-org.github.io/simpexp/">simpexp</a></span><span class="op">)</span></span>
 <span><span class="va">df</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">cut</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
 <span></span>
@@ -177,7 +177,7 @@
 <div class="section level2">
 <h2 id="validation">Validation<a class="anchor" aria-label="anchor" href="#validation"></a>
 </h2>
-<p>Every claim above is checked against something independent. The article <a href="https://adibender.github.io/simpexp/articles/validation.html"><em>Validation against other simulators</em></a> implements the same data-generating process in <strong>simpexp</strong> and in another package, fits one and the same model to both samples, and compares the estimates with each other and with the closed form where one exists:</p>
+<p>Every claim above is checked against something independent. The article <a href="https://survival-org.github.io/simpexp/articles/validation.html"><em>Validation against other simulators</em></a> implements the same data-generating process in <strong>simpexp</strong> and in another package, fits one and the same model to both samples, and compares the estimates with each other and with the closed form where one exists:</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -222,11 +222,11 @@
 <h2 id="documentation">Documentation<a class="anchor" aria-label="anchor" href="#documentation"></a>
 </h2>
 <ul>
-<li><a href="https://adibender.github.io/simpexp/articles/simpexp.html">Getting started</a></li>
-<li><a href="https://adibender.github.io/simpexp/articles/time-scales.html">Time scales: Markov, semi-Markov, non-Markov</a></li>
-<li><a href="https://adibender.github.io/simpexp/articles/censoring.html">Censoring</a></li>
-<li><a href="https://adibender.github.io/simpexp/articles/validation.html">Validation against other simulators</a></li>
-<li><a href="https://adibender.github.io/simpexp/reference/">Function reference</a></li>
+<li><a href="https://survival-org.github.io/simpexp/articles/simpexp.html">Getting started</a></li>
+<li><a href="https://survival-org.github.io/simpexp/articles/time-scales.html">Time scales: Markov, semi-Markov, non-Markov</a></li>
+<li><a href="https://survival-org.github.io/simpexp/articles/censoring.html">Censoring</a></li>
+<li><a href="https://survival-org.github.io/simpexp/articles/validation.html">Validation against other simulators</a></li>
+<li><a href="https://survival-org.github.io/simpexp/reference/">Function reference</a></li>
 </ul>
 </div>
 <div class="section level2">
@@ -238,8 +238,8 @@
   </main><aside class="col-md-3"><div class="links">
 <h2 data-toc-skip>Links</h2>
 <ul class="list-unstyled">
-<li><a href="https://github.com/adibender/simpexp/" class="external-link">Browse source code</a></li>
-<li><a href="https://github.com/adibender/simpexp/issues" class="external-link">Report a bug</a></li>
+<li><a href="https://github.com/survival-org/simpexp/" class="external-link">Browse source code</a></li>
+<li><a href="https://github.com/survival-org/simpexp/issues" class="external-link">Report a bug</a></li>
 </ul>
 </div>
 

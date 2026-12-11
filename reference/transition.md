@@ -5,7 +5,7 @@ log-hazard is given as a one-sided formula whose right-hand side is
 evaluated on the interval-expanded data, so it may use covariates of
 `data` as well as the time scales and history features that the
 simulator provides (see
-[time_scales](https://adibender.github.io/simpexp/reference/time_scales.md)).
+[time_scales](https://survival-org.github.io/simpexp/reference/time_scales.md)).
 
 ## Usage
 
@@ -34,8 +34,8 @@ An object of class `pexp_transition`.
 
 ## See also
 
-[`sim_pexp_msm()`](https://adibender.github.io/simpexp/reference/sim_pexp.md),
-[time_scales](https://adibender.github.io/simpexp/reference/time_scales.md)
+[`sim_pexp_msm()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md),
+[time_scales](https://survival-org.github.io/simpexp/reference/time_scales.md)
 
 ## Examples
 

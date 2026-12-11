@@ -218,11 +218,11 @@ exponential additive model.
 
 ## Where to go next
 
-- [`vignette("time-scales")`](https://adibender.github.io/simpexp/articles/time-scales.md)
+- [`vignette("time-scales")`](https://survival-org.github.io/simpexp/articles/time-scales.md)
   – which time scale a hazard may depend on, and how that decides
   whether the process is Markov, semi-Markov or non-Markov.
-- [`vignette("censoring")`](https://adibender.github.io/simpexp/articles/censoring.md)
+- [`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
   – administrative, random and covariate-dependent censoring.
-- [`vignette("validation")`](https://adibender.github.io/simpexp/articles/validation.md)
+- [`vignette("validation")`](https://survival-org.github.io/simpexp/articles/validation.md)
   – the same data-generating process simulated with **simpexp** and with
   other packages, and the same model fitted to both.

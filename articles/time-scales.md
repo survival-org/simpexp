@@ -10,7 +10,7 @@ library(simpexp)
 The right-hand side of a transition formula is evaluated on the
 interval-expanded data. Besides the covariates of `data`, the simulator
 provides the variables listed in
-[`?time_scales`](https://adibender.github.io/simpexp/reference/time_scales.md).
+[`?time_scales`](https://survival-org.github.io/simpexp/reference/time_scales.md).
 Which of them a hazard uses decides the probabilistic structure of the
 process – nothing else does:
 

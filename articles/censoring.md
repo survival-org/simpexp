@@ -30,7 +30,7 @@ range(sim$tstop[sim$status == 0])
 If the censoring time is independent of everything in the process,
 drawing it separately and cutting the trajectories is correct and
 simple. That is what
-[`add_censoring()`](https://adibender.github.io/simpexp/reference/add_censoring.md)
+[`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
 does: it shortens the episode containing the censoring time and drops
 everything after it.
 
@@ -141,7 +141,7 @@ c(healthy = 0.08, ill = 0.20) * exp(0.5^2 / 2)
 
 - **administrative** – set the end of `cut`; nothing else to do.
 - **independent random** –
-  [`add_censoring()`](https://adibender.github.io/simpexp/reference/add_censoring.md).
+  [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md).
 - **depends on covariates or state** – a transition into a
   `censoring_states` state.
 

@@ -16,10 +16,10 @@ add_censoring(data, times = NULL, rate = 0.1, keep_censoring_time = FALSE)
 - data:
 
   Simulated event histories, as returned by
-  [`sim_pexp()`](https://adibender.github.io/simpexp/reference/sim_pexp.md),
-  [`sim_pexp_cr()`](https://adibender.github.io/simpexp/reference/sim_pexp.md)
+  [`sim_pexp()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md),
+  [`sim_pexp_cr()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
   or
-  [`sim_pexp_msm()`](https://adibender.github.io/simpexp/reference/sim_pexp.md).
+  [`sim_pexp_msm()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md).
 
 - times:
 
@@ -50,7 +50,7 @@ before their first episode begins drop out entirely.
 Censoring that depends on covariates or on the state of the process does
 not need this function: give the process a transition into a censoring
 state and name that state in `censoring_states` of
-[`sim_pexp_msm()`](https://adibender.github.io/simpexp/reference/sim_pexp.md).
+[`sim_pexp_msm()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md).
 The engine then draws the censoring time from its own hazard, in
 competition with the other transitions, which is the natural way to
 express dependent censoring – *dependent* in the sense of covariates,

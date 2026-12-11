@@ -3,7 +3,7 @@
 ### Articles
 
 - [Time scales: Markov, semi-Markov,
-  non-Markov](https://adibender.github.io/simpexp/articles/time-scales.md):
-- [Censoring](https://adibender.github.io/simpexp/articles/censoring.md):
+  non-Markov](https://survival-org.github.io/simpexp/articles/time-scales.md):
+- [Censoring](https://survival-org.github.io/simpexp/articles/censoring.md):
 - [Validation against other
-  simulators](https://adibender.github.io/simpexp/articles/validation.md):
+  simulators](https://survival-org.github.io/simpexp/articles/validation.md):

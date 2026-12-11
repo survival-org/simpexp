@@ -13,11 +13,11 @@ approximation.
 
 Useful links:
 
-- <https://adibender.github.io/simpexp/>
+- <https://survival-org.github.io/simpexp/>
 
-- <https://github.com/adibender/simpexp>
+- <https://github.com/survival-org/simpexp>
 
-- Report bugs at <https://github.com/adibender/simpexp/issues>
+- Report bugs at <https://github.com/survival-org/simpexp/issues>
 
 ## Author
 

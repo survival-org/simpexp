@@ -14,7 +14,7 @@ the grid is part of the model, not a tuning parameter.
 ``` r
 
 # install.packages("pak")
-pak::pak("adibender/simpexp")
+pak::pak("survival-org/simpexp")
 ```
 
 ## Three interfaces, one engine
@@ -103,7 +103,7 @@ sim_pexp_msm(
 
 Every claim above is checked against something independent. The article
 [*Validation against other
-simulators*](https://adibender.github.io/simpexp/articles/validation.html)
+simulators*](https://survival-org.github.io/simpexp/articles/validation.html)
 implements the same data-generating process in **simpexp** and in
 another package, fits one and the same model to both samples, and
 compares the estimates with each other and with the closed form where
@@ -130,13 +130,14 @@ recover the coefficients.
 ## Documentation
 
 - [Getting
-  started](https://adibender.github.io/simpexp/articles/simpexp.html)
+  started](https://survival-org.github.io/simpexp/articles/simpexp.html)
 - [Time scales: Markov, semi-Markov,
-  non-Markov](https://adibender.github.io/simpexp/articles/time-scales.html)
-- [Censoring](https://adibender.github.io/simpexp/articles/censoring.html)
+  non-Markov](https://survival-org.github.io/simpexp/articles/time-scales.html)
+- [Censoring](https://survival-org.github.io/simpexp/articles/censoring.html)
 - [Validation against other
-  simulators](https://adibender.github.io/simpexp/articles/validation.html)
-- [Function reference](https://adibender.github.io/simpexp/reference/)
+  simulators](https://survival-org.github.io/simpexp/articles/validation.html)
+- [Function
+  reference](https://survival-org.github.io/simpexp/reference/)
 
 ## Relation to pammtools
 
@@ -145,7 +146,7 @@ The simulation functions of
 this package. This package is developed independently of them: it shares
 no code and no dependency in either direction, so simulation and model
 fitting are no longer tied to each other. pammtools keeps its own
-[`sim_pexp()`](https://adibender.github.io/simpexp/reference/sim_pexp.md)
+[`sim_pexp()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
 for now.
 
 # Package index
@@ -155,9 +156,9 @@ for now.
 The three interfaces to the simulation engine. They differ only in how
 the process is specified; the output format is the same.
 
-- [`sim_pexp()`](https://adibender.github.io/simpexp/reference/sim_pexp.md)
-  [`sim_pexp_cr()`](https://adibender.github.io/simpexp/reference/sim_pexp.md)
-  [`sim_pexp_msm()`](https://adibender.github.io/simpexp/reference/sim_pexp.md)
+- [`sim_pexp()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
+  [`sim_pexp_cr()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
+  [`sim_pexp_msm()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
   : Simulate event histories from piecewise exponential hazards
 
 ## Specify
@@ -165,20 +166,20 @@ the process is specified; the output format is the same.
 Building blocks of a process specification: a transition, and the
 variables a hazard formula may depend on.
 
-- [`transition()`](https://adibender.github.io/simpexp/reference/transition.md)
+- [`transition()`](https://survival-org.github.io/simpexp/reference/transition.md)
   : Specify one transition of an event-history process
-- [`time_scales`](https://adibender.github.io/simpexp/reference/time_scales.md)
+- [`time_scales`](https://survival-org.github.io/simpexp/reference/time_scales.md)
   : Time scales and history features available in a hazard formula
 
 ## Censor
 
-- [`add_censoring()`](https://adibender.github.io/simpexp/reference/add_censoring.md)
+- [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
   : Censor simulated event histories
 
 ## Package
 
-- [`simpexp`](https://adibender.github.io/simpexp/reference/simpexp-package.md)
-  [`simpexp-package`](https://adibender.github.io/simpexp/reference/simpexp-package.md)
+- [`simpexp`](https://survival-org.github.io/simpexp/reference/simpexp-package.md)
+  [`simpexp-package`](https://survival-org.github.io/simpexp/reference/simpexp-package.md)
   : simpexp: Simulate Event Histories from Piecewise Exponential Hazards
 
 # Articles
@@ -186,7 +187,7 @@ variables a hazard formula may depend on.
 ### Articles
 
 - [Time scales: Markov, semi-Markov,
-  non-Markov](https://adibender.github.io/simpexp/articles/time-scales.md):
-- [Censoring](https://adibender.github.io/simpexp/articles/censoring.md):
+  non-Markov](https://survival-org.github.io/simpexp/articles/time-scales.md):
+- [Censoring](https://survival-org.github.io/simpexp/articles/censoring.md):
 - [Validation against other
-  simulators](https://adibender.github.io/simpexp/articles/validation.md):
+  simulators](https://survival-org.github.io/simpexp/articles/validation.md):

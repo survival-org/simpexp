@@ -49,7 +49,7 @@ sim_pexp_msm(
 - keep_history:
 
   Append the history features that the hazards were evaluated with (see
-  [time_scales](https://adibender.github.io/simpexp/reference/time_scales.md))
+  [time_scales](https://survival-org.github.io/simpexp/reference/time_scales.md))
   to the returned episodes. They are the ground truth of the
   data-generating process and are what a model would have to recover, so
   they are useful as oracle features in a simulation study.
@@ -62,7 +62,7 @@ sim_pexp_msm(
 - transitions:
 
   A list of
-  [`transition()`](https://adibender.github.io/simpexp/reference/transition.md)
+  [`transition()`](https://survival-org.github.io/simpexp/reference/transition.md)
   objects, or of `list(from, to, formula)`.
 
 - terminal_states:
@@ -75,7 +75,7 @@ sim_pexp_msm(
   States that end a trajectory with `status = 0`, i.e. that encode
   censoring as a competing event. This is how censoring that depends on
   covariates or on the state of the process is expressed; see
-  [`add_censoring()`](https://adibender.github.io/simpexp/reference/add_censoring.md)
+  [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
   for censoring applied after the fact.
 
 - max_transitions:
@@ -103,9 +103,9 @@ represented faithfully.
 
 ## See also
 
-[time_scales](https://adibender.github.io/simpexp/reference/time_scales.md)
+[time_scales](https://survival-org.github.io/simpexp/reference/time_scales.md)
 for what a hazard formula may depend on,
-[`add_censoring()`](https://adibender.github.io/simpexp/reference/add_censoring.md)
+[`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
 for censoring that is not administrative.
 
 ## Examples
