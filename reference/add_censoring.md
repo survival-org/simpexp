@@ -24,9 +24,11 @@ add_censoring(data, times = NULL, rate = 0.1, keep_censoring_time = FALSE)
 - times:
 
   Either a numeric vector of censoring times, named by `id` or in the
-  order of the subjects, or a function of the number of subjects
-  returning such a vector. Defaults to exponential censoring times, see
-  `rate`.
+  order of the subjects in `data`, or a function of the number of
+  subjects returning such a vector. Defaults to exponential censoring
+  times, see `rate`. When the result is simulated from again, a function
+  is called again, whereas the times in a vector are reused for the same
+  `id`s.
 
 - rate:
 
@@ -47,16 +49,17 @@ before their first episode begins drop out entirely.
 
 ## Details
 
-Censoring that depends on covariates or on the state of the process does
-not need this function, and cannot be produced by it: the censoring time
-has to be drawn in competition with the event rather than from a
-distribution that knows nothing about the subject. Give it its own
-hazard instead – for a single event a second cause in
+Censoring times drawn with `rate` do not depend on the subject. Times
+that depend on baseline covariates can be passed as `times`. To simulate
+censoring whose hazard depends on covariates or on the state or history
+of the process, give it its own formula: for a single event as a second
+cause in
 [`sim_pexp_cr()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md),
-for a multi-state process a further transition – and name it in
-`censoring_states`, so that entering it is reported as censoring rather
-than as an event. That is the natural way to express dependent censoring
-– *dependent* in the sense of covariates, not of the unobserved future.
+for a multi-state process as a further transition in
+[`sim_pexp_msm()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md).
+Name that cause or state in `censoring_states`, so that entering it
+gives `status = 0`. Such censoring can depend on the subject's
+covariates and past, but not on its unobserved future.
 
 ## Examples
 

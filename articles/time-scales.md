@@ -5,14 +5,14 @@
 library(simpexp)
 ```
 
-This is the last rung of the ladder of
+This article is about the time scales of multi-state processes, the last
+step in
 [`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md).
-For a single event, for competing risks, and for the hazard shapes of
-[`vignette("hazards")`](https://survival-org.github.io/simpexp/articles/hazards.md),
-there is only one clock: time since the origin of the process. A state
-that can be left and re-entered introduces more, and the choice between
-them is what decides whether a multi-state process is Markov,
-semi-Markov or non-Markov.
+If all subjects start at time 0 and have a single episode, time since
+the origin and time in the current state are the same. In a multi-state
+process they differ once a subject has left the initial state, and the
+time scales and history features used in the hazards determine whether
+the process is Markov, semi-Markov or non-Markov.
 
 ## What a formula may depend on
 
@@ -28,10 +28,10 @@ process – nothing else does:
 | `t` (`= tend`) | time since the origin of the process | Markov |
 | `t_sojourn` | time already spent in the current state | semi-Markov |
 | `t_entry` | time at which the current state was entered | non-Markov |
-| `n_visits_<state>` | visits to `<state>` so far | non-Markov |
-| `t_total_<state>` | time spent in `<state>` so far | non-Markov |
+| `n_visits_<state>` | visits to `<state>` so far, including the current one | non-Markov |
+| `t_total_<state>` | time spent in `<state>` before the current episode | non-Markov |
 | `n_transitions` | transitions made so far | non-Markov |
-| `interval` | index of the current interval of `cut` | – |
+| `interval` | index of the current interval of `cut` | Markov |
 
 There is no switch to set: writing `t_sojourn` into a formula *is* the
 specification of a semi-Markov process.
@@ -50,9 +50,9 @@ markov <- sim_pexp_msm(
   df, cut = seq(0, 20, by = 0.1))
 ```
 
-The hazard of dying while ill grows with calendar time, identically for
-a subject who has just fallen ill and for one who has been ill for
-years.
+The hazard of dying while ill grows with time since the origin,
+identically for a subject who has just fallen ill and for one who has
+been ill for years.
 
 ## Semi-Markov: the clock resets on entry
 
@@ -66,10 +66,9 @@ semi <- sim_pexp_msm(
   df, cut = seq(0, 20, by = 0.1))
 ```
 
-Now the risk depends on how long *this* episode of illness has lasted.
-The two processes have the same transition structure and differ only in
-that one variable; their sojourn-time distributions are visibly
-different.
+Now the hazard depends on how long the current episode of illness has
+lasted. The two processes differ only in the hazard of dying while
+ill. These are the observed durations of the illness episodes:
 
 ``` r
 
@@ -83,9 +82,9 @@ rbind(markov = summary(soj(markov)), `semi-Markov` = summary(soj(semi)))
 #> semi-Markov 0.0003750519 0.4750897 1.151195 1.533443 2.207250  8.73657
 ```
 
-Because the semi-Markov hazard rises steeply within an episode, long
-illness episodes are cut short – the sojourn distribution has a much
-lighter tail.
+The semi-Markov hazard of dying rises steeply within an episode, so very
+long episodes are rarer than in the Markov process. The longest observed
+episode lasts 8.7 instead of 12.2.
 
 ## Non-Markov: history dependence
 
@@ -103,8 +102,8 @@ relapsing <- sim_pexp_msm(
   df, cut = seq(0, 20, by = 0.1), keep_history = TRUE)
 ```
 
-Each episode of illness makes the next one more likely, and the
-accumulated time spent ill raises the risk of dying.
+Each episode of illness increases the hazard of the next one, and the
+time spent ill in earlier episodes increases the hazard of dying.
 `keep_history = TRUE` returns the feature values the hazards were
 evaluated with, which is the ground truth of the data-generating
 process:
@@ -124,8 +123,8 @@ head(relapsing[c("id", "episode", "from", "to", "tstart", "tstop",
 #> 8  1       8     ill healthy 10.319620 13.654427            4   3.5596318
 ```
 
-That the mechanism really bites can be read off the data: the rate of
-becoming ill again, by the number of previous illness episodes.
+The rate of becoming ill, by the number of previous illness episodes,
+shows this dependence in the data:
 
 ``` r
 
@@ -168,8 +167,8 @@ measured.
 ## Where to go next
 
 - [`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
-  – how a censoring mechanism that depends on the state of the process
-  is expressed as a transition.
+  – how to simulate censoring that depends on covariates or on the state
+  of the process.
 - [`vignette("validation")`](https://survival-org.github.io/simpexp/articles/validation.md)
-  – the Markov and semi-Markov processes above simulated again with
-  `msm` and `gems`, and the same model fitted to both.
+  – a Markov and a semi-Markov process simulated with **simpexp** and
+  with `msm` and `gems`, and the same model fitted to both.

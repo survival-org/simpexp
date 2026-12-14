@@ -45,7 +45,8 @@ variables are available.
 
 - `t_total_<state>`:
 
-  Time spent in `<state>` before the current interval.
+  Time spent in `<state>` before the current episode. Time in the
+  current episode is `t_sojourn`.
 
 A process whose hazards use only `t` is Markov; one that uses
 `t_sojourn` is semi-Markov; one that uses the history features is

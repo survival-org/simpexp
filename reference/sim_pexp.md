@@ -74,14 +74,11 @@ sim_pexp_msm(
   censoring as a competing event. This is how censoring that depends on
   covariates or on the state of the process is expressed; see
   [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
-  for censoring applied after the fact. `to` still names the state that
-  was entered, which is what tells several censoring states apart and
-  what distinguishes a censoring state from an ordinary terminal state;
-  `to = NA` keeps its meaning of follow-up having run out. Available for
-  competing risks and multi-state processes. `sim_pexp()` has no such
-  argument: one formula is one target state, so there would be nothing
-  for a censoring state to compete with. Names are checked against the
-  states of the transitions, as for `terminal_states`.
+  for censoring applied to simulated trajectories. `to` names the
+  censoring state that was entered. Available for competing risks and
+  multi-state processes, but not for `sim_pexp()`, which has only one
+  target state. Names are checked against the states of the transitions,
+  as for `terminal_states`.
 
 - transitions:
 
@@ -94,8 +91,7 @@ sim_pexp_msm(
 
   States that end a trajectory. Defaults to all states that have no
   outgoing transition. Every name must be a state that some transition
-  mentions; a name that matches none is an error rather than a silently
-  ineffective argument.
+  mentions; other names are an error.
 
 - max_transitions:
 
@@ -106,8 +102,9 @@ sim_pexp_msm(
 
 A data frame with one row per episode and the columns `id`, `episode`,
 `from`, `to`, `tstart`, `tstop`, `status`, `transition`, plus the
-columns of `data`. `status = 0` marks an episode that ended without a
-transition, i.e. censoring, and then `to` is `NA`.
+columns of `data`. `status = 0` marks a censored episode: `to` is `NA`
+if follow-up ended at the last value of `cut`, and names the state if
+the process entered one of `censoring_states`.
 
 ## Details
 
@@ -127,19 +124,24 @@ The returned object carries its own specification (see
 so passing it back in place of the process draws a new realisation from
 the same data-generating process: `sim_pexp(sim)` keeps the same
 subjects and redraws their histories, and `sim_pexp(sim, data = new_df)`
-applies the same hazards to new subjects, checked against the covariates
-the hazards use. Any further argument written in the call replaces the
-stored one, so a scenario can be varied –
-`sim_pexp(sim, cut = finer_grid)` – without rebuilding it; the process
-itself is not overridable this way. Censoring added by
-[`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
-is part of what was recorded and is applied again.
+applies the same hazards to new subjects, which must have the covariates
+the hazards use. Other arguments of the called function, if given,
+replace the stored values; the transitions cannot be replaced, and
+`origin` must be one of their states. Changing `cut` can also change the
+hazards if a formula uses a time scale, and a formula that looks up
+values by `interval` has to match the new grid.
 
-All three functions accept such an object and all three hand it to the
-same regenerator, so an object from `sim_pexp_msm()` passed to
-`sim_pexp()` still regenerates the full multi-state process.
-[`simulate()`](https://rdrr.io/r/stats/simulate.html) is the same
-operation under the standard generic, with `nsim` and `seed`.
+Censoring added by
+[`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
+is applied again: with `rate`, new censoring times are drawn; a vector
+of `times` is reused, which requires the same subjects.
+
+All three functions accept any `sim_df`, so an object from
+`sim_pexp_msm()` passed to `sim_pexp()` is simulated again as the full
+multi-state process.
+[`simulate()`](https://rdrr.io/r/stats/simulate.html) does the same with
+the arguments `nsim` and `seed`; it accepts the arguments of all three
+functions except the process itself.
 
 ## See also
 
@@ -183,7 +185,7 @@ sim_pexp_cr(list(relapse = ~ log(0.1) + 0.3 * x, death = ~ log(0.05)),
 #> 6  6       1    0   death      0  3.54551243      1   0->death -2.36220890
 
 # illness-death with recovery; the hazard of dying while ill grows with the
-# time already spent being ill, which makes the process non-Markov
+# time already spent in the current illness episode (semi-Markov)
 sim_pexp_msm(
   list(
     transition("healthy", "ill",     ~ log(0.4) + 0.3 * x),

@@ -1,11 +1,9 @@
-# Simulate from a fitted specification
+# Simulate again from a simulated object
 
-The standard generic for drawing new realisations, equivalent to handing
-the object back to
+Draws new realisations from the specification stored in a `sim_df`, as
 [`sim_pexp()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
-but following the convention of
-[`stats::simulate()`](https://rdrr.io/r/stats/simulate.html) for `nsim`
-and `seed`.
+does when it is given such an object, with `nsim` and `seed` as in
+[`stats::simulate()`](https://rdrr.io/r/stats/simulate.html).
 
 ## Usage
 
