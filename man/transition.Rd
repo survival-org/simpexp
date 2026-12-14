@@ -28,7 +28,7 @@ the time scales and history features that the simulator provides (see
 }
 \details{
 A hazard may also carry a cumulative effect of a time-dependent covariate,
-given after a \code{|} in the formula; see \code{\link[=fcumu]{fcumu()}} and \link{cumulative_effects}.
+given after a \code{|} in the formula; see \code{\link[=fcumu]{fcumu()}} and \code{vignette("cumulative-effects")}.
 Because the effect belongs to the transition rather than to the process, the
 transitions of a multi-state model may carry different exposures, different
 lag-lead windows, or none at all.

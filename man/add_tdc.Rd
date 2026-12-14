@@ -4,7 +4,7 @@
 \alias{add_tdc}
 \title{Add an exposure profile to a data set}
 \usage{
-add_tdc(data, tz, rng_fun, ...)
+add_tdc(data, tz, rng_fun, name = NULL, ...)
 }
 \arguments{
 \item{data}{A data frame with one row per subject.}
@@ -16,6 +16,11 @@ so \code{add_tdc(df, tz1, rng)} creates \code{tz1} and \code{z.tz1}.}
 \item{rng_fun}{A function of one argument \code{nz}, the number of exposure
 times, returning that many exposure values. Called once per subject, so
 each subject gets its own profile.}
+
+\item{name}{Name of the exposure-time column, and with \code{z.} prefixed the
+name of the exposure-value column. Needed for a second exposure, where
+\code{tz} is already taken: \code{add_tdc(df, tz = 0:19, rng, name = "tz2")} creates
+\code{tz2} and \code{z.tz2}.}
 
 \item{...}{Not used.}
 }
@@ -38,7 +43,11 @@ reaches back beyond the study is expressed.
 df <- data.frame(id = 1:3, x = rnorm(3))
 df <- add_tdc(df, tz = 0:5, rng_fun = function(nz) rnorm(nz))
 str(df$z.tz)
+
+# a second exposure needs a name of its own
+df <- add_tdc(df, tz = 0:5, rng_fun = function(nz) rnorm(nz), name = "tz2")
+names(df)
 }
 \seealso{
-\code{\link[=fcumu]{fcumu()}}, \link{cumulative_effects}
+\code{\link[=fcumu]{fcumu()}}, \code{vignette("cumulative-effects")}
 }

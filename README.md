@@ -144,6 +144,31 @@ table(to = dep$to, status = dep$status, useNA = "ifany")
 #>   <NA>   69   0
 ```
 
+## Cumulative effects
+
+A hazard may also depend on the *whole history* of an exposure rather
+than on its current value. Such a cumulative part goes after a `|` in
+the formula, in the general form `f(t, t_z, z)`: the contribution of an
+exposure may depend on when the hazard is evaluated, on when the
+exposure happened, and on how large it was. `add_tdc()` attaches the
+exposure profiles to the subjects, `ll_fun` is the lag-lead window:
+
+``` r
+df_z <- add_tdc(df, tz = 0:9, rng_fun = function(nz) rnorm(nz))
+
+cumu_sim <- sim_pexp(
+  ~ log(0.1) + 0.3 * x |
+    fcumu(t, tz, z.tz, f_xyz = function(t, tz, z) 2 * dnorm(t - tz, 0, 3) * z,
+          ll_fun = function(t, tz) t >= tz),
+  df_z, cut = cut)
+mean(cumu_sim$status)
+#> [1] 0.652
+```
+
+The effect belongs to a transition, so the transitions of a multi-state
+process may carry different exposures, different lag-lead windows, or
+none.
+
 ## Validation
 
 The article [*Validation against other
@@ -185,6 +210,10 @@ with log exposure as offset.
 - [Censoring](https://survival-org.github.io/simpexp/articles/censoring.html)
   – administrative, random and dependent censoring, for a single event
   and for a multi-state process.
+- [Cumulative
+  effects](https://survival-org.github.io/simpexp/articles/cumulative-effects.html)
+  – hazards that depend on the whole history of an exposure, checked
+  against the definition.
 - [Validation against other
   simulators](https://survival-org.github.io/simpexp/articles/validation.html)
 - [Function

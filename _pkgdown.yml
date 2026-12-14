@@ -23,6 +23,8 @@ navbar:
         href: articles/time-scales.html
       - text: Censoring
         href: articles/censoring.html
+      - text: Cumulative effects
+        href: articles/cumulative-effects.html
       - text: Validation against other simulators
         href: articles/validation.html
 
@@ -40,6 +42,8 @@ reference:
     contents:
       - transition
       - time_scales
+      - fcumu
+      - add_tdc
   - title: Censor
     contents:
       - add_censoring
@@ -58,10 +62,12 @@ articles:
   - title: Articles
     desc: >
       In reading order: hazards for a single event, time scales of multi-state
-      processes, censoring, and comparisons with other simulators.
+      processes, censoring, cumulative effects, and comparisons with other
+      simulators.
     navbar: ~
     contents:
       - hazards
       - time-scales
       - censoring
+      - cumulative-effects
       - validation

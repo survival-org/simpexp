@@ -51,5 +51,5 @@ f <- function(t, tz, z) z * exp(-(t - tz))
 fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll)
 }
 \seealso{
-\code{\link[=add_tdc]{add_tdc()}}, \code{\link[=transition]{transition()}}, \link{cumulative_effects}
+\code{\link[=add_tdc]{add_tdc()}}, \code{\link[=transition]{transition()}}, \code{vignette("cumulative-effects")}
 }

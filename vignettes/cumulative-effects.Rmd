@@ -1,0 +1,226 @@
+---
+title: "Cumulative effects"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Cumulative effects}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4)
+library(simpexp)
+set.seed(20261214)
+has <- function(...) all(vapply(c(...), requireNamespace, logical(1), quietly = TRUE))
+```
+
+This is the last rung of the ladder, and the only one that needs a new idea rather than a new term in a formula.
+The articles before it built up to a hazard that may depend on the current value of a covariate, on time, and on the subject's own history.
+Here the hazard depends on the *whole history of an exposure*: not on what the dose is now, but on every dose received so far, each weighted by how long ago it was given and by how large it was.
+
+Start from where [time-dependent covariates](simpexp.html) left off.
+A covariate that changes value during follow-up enters the hazard through its current value, so what happened earlier matters only in so far as it is still the case.
+That is the wrong model for a cumulative exposure.
+A drug given three weeks ago may still be acting, and acting differently than the same drug given yesterday.
+What is needed is a hazard that reaches back over the exposure history and sums the contributions.
+
+## The general form
+
+A cumulative effect contributes
+
+$$\sum_{t_z \in \mathcal{T}(t)} \Delta(t_z)\, f(t, t_z, z(t_z))$$
+
+to the log-hazard at time $t$.
+Three things are being said there, and all three matter.
+
+The function $f(t, t_z, z)$ is the most general form the effect can take.
+It depends on **when the hazard is evaluated** ($t$), on **when the exposure happened** ($t_z$), and on **how large it was** ($z$) -- all three at once, and not necessarily separably.
+A weight function of the lag alone, $w(t - t_z)\, z$, is the special case everyone writes first; it is a special case.
+
+The set $\mathcal{T}(t)$ is the **lag-lead window**: which exposure times are allowed to act at $t$.
+Usually it is everything in the past, $t \geq t_z$, but an effect that takes two time units to set in is $t - 2 \geq t_z$, and an effect that wears off after five is $t - 5 \leq t_z \leq t$.
+
+The weights $\Delta(t_z)$ are the spacings of the exposure grid, so the sum approximates the integral over exposure time and does not change meaning when the exposure is observed more or less densely.
+
+## An exposure profile
+
+An exposure is two columns: when it was observed and what was observed.
+Both are list columns, one profile per subject, which is what `add_tdc()` builds.
+
+```{r}
+n  <- 4000
+df <- add_tdc(data.frame(id = seq_len(n)), tz = 0:19,
+  rng_fun = function(nz) rnorm(nz))
+str(df[1, ])
+```
+
+The exposure times may start before follow-up begins.
+A profile observed on `-5:5` with a window of $t \geq t_z$ lets exposures from before the origin of the process act on the hazard, which is how a history that reaches back beyond the study is expressed.
+
+Exposure profiles stay out of the simulated episodes.
+They cannot be used in a linear predictor -- a whole profile has no place in arithmetic -- and repeating one on every interval of every episode would dominate the size of the result.
+They are reachable through the object's specification instead, which is where regeneration finds them.
+
+## Simulating
+
+The cumulative part of a hazard goes after a `|`, as a sum of `fcumu()` terms.
+Here the effect of an exposure decays with the lag and scales with the dose, which is the familiar special case:
+
+```{r}
+w  <- function(lag) 2 * dnorm(lag, 0, 3)
+f  <- function(t, tz, z) w(t - tz) * z
+ll <- function(t, tz) t >= tz
+
+sim <- sim_pexp(
+  ~ log(0.05) | fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll),
+  df, cut = 0:20)
+summary(sim)
+```
+
+`summary()` reports the transition as carrying a cumulative effect and names the exposure that acts on it.
+Note that the process is still called Markov.
+That is not an oversight: an exposure profile is a covariate that happens to be a function of time, fixed before follow-up begins and the same whatever the process does, so a hazard carrying one still depends on nothing but the current time and the subject's covariates.
+What makes a process non-Markov is looking back at *its own* past, and that is a separate question from looking back at an exposure's.
+
+## Checking it, and the time convention
+
+A simulator for cumulative effects is worth only as much as the alignment between the time the window is applied at and the time the hazard is evaluated at.
+Get that wrong by one interval and everything still runs, the output still looks plausible, and every estimate is quietly attenuated.
+So it is worth checking rather than asserting, and the check doubles as a statement of the convention.
+
+This package evaluates every hazard at the **end** of its interval, because that is the convention under which piecewise exponential models are fitted, so that a hazard specified here and one estimated from the simulated data refer to the same time point (see `?time_scales`).
+The lag-lead window is applied there too.
+pammtools, which this machinery is ported from, evaluates at the interval's *start*; the arithmetic is identical, the time point is not.
+
+The check: expand the simulated data to intervals, recompute the cumulative term from its definition -- once at interval ends, once at interval starts -- and fit both back.
+Since the term enters the log-hazard with coefficient one, a correctly aligned recomputation must recover a coefficient of one.
+
+```{r}
+cut   <- 0:20
+lower <- cut[-length(cut)]
+upper <- cut[-1]
+
+ped <- do.call(rbind, lapply(seq_len(nrow(sim)), function(i) {
+  te <- sim$tstop[i]
+  j  <- which(lower < te)
+  data.frame(id = sim$id[i], j = j, tstart = lower[j],
+    tend = pmin(upper[j], te),
+    status = as.integer(sim$status[i] == 1L & upper[j] >= te))
+}))
+ped <- ped[ped$tend > ped$tstart, ]
+ped$offset <- log(ped$tend - ped$tstart)
+
+# the cumulative term, rebuilt from the definition rather than from the package
+eta_at <- function(tvals) {
+  vapply(seq_along(tvals), function(r) {
+    i  <- ped$id[r]
+    tz <- df$tz[[i]]
+    z  <- df$z.tz[[i]]
+    d  <- abs(diff(tz))
+    k  <- ll(tvals[r], tz)
+    if (!any(k)) 0 else sum(c(mean(d), d)[k] * f(tvals[r], tz[k], z[k]))
+  }, numeric(1))
+}
+ped$E_end   <- eta_at(upper[ped$j])
+ped$E_start <- eta_at(lower[ped$j])
+
+fit <- function(v) {
+  m <- glm(reformulate(c("1", v), "status"), data = ped,
+    family = poisson(), offset = ped$offset)
+  c(intercept = unname(coef(m)[1]), effect = unname(coef(m)[2]),
+    se = unname(summary(m)$coefficients[2, 2]))
+}
+fits <- rbind(`at interval end` = fit("E_end"), `at interval start` = fit("E_start"))
+fits
+```
+
+```{r, include = FALSE}
+z <- abs(fits[, "effect"] - 1) / fits[, "se"]
+```
+
+The true values are an intercept of `log(0.05)` = `r round(log(0.05), 3)` and an effect of exactly 1.
+Recomputed at interval ends, the effect is `r round(z[1], 2)` standard errors away from 1.
+Recomputed at interval starts it is `r round(z[2], 1)` standard errors away, on the same simulated data -- which is what a one-interval misalignment looks like, and why the convention is worth stating rather than leaving to be discovered.
+
+A second check pins the window itself rather than the arithmetic.
+Give the effect a narrow support, so the hazard is elevated in one known interval and nowhere else, and read the hazard back off the data by occurrence over exposure:
+
+```{r}
+bump <- function(t, tz, z) ifelse(t > 4 & t <= 5, log(6), 0)
+one  <- data.frame(id = 1:20000)
+one$tz <- rep(list(0), 20000)     # a single exposure at time 0
+one$z.tz <- rep(list(1), 20000)
+
+spike <- sim_pexp(~ log(0.05) | fcumu(t, tz, z.tz, f_xyz = bump, ll_fun = ll),
+  one, cut = 0:20)
+
+rate <- vapply(seq_along(lower), function(j) {
+  expo <- sum(pmax(0, pmin(spike$tstop, upper[j]) - pmax(spike$tstart, lower[j])))
+  sum(spike$status == 1L & spike$tstop > lower[j] & spike$tstop <= upper[j]) / expo
+}, numeric(1))
+round(rate[1:8], 3)
+```
+
+The elevation sits in the interval ending at 5, at `r round(rate[5], 3)` against the specified `r round(0.05 * 6, 3)`, and the other intervals average `r round(mean(rate[-5]), 3)` against the specified 0.05.
+
+## Several exposures, and the multi-state case
+
+A cumulative effect belongs to a *transition*, not to the process.
+That is what generalises the construction: in a multi-state model the transitions may carry different exposures, different functions, different windows, or none at all.
+Several `fcumu()` terms are added with `+` and compose.
+
+```{r}
+w2 <- function(lag) dnorm(lag, 4, 4)
+f2 <- function(t, tz, z) w2(t - tz) * z
+ll_delayed <- function(t, tz) t - 2 >= tz
+
+df2 <- add_tdc(df, tz = 0:19, rng_fun = function(nz) rnorm(nz), name = "tz2")
+
+msm <- sim_pexp_msm(
+  list(
+    # the exposure drives becoming ill, with a delay before it can act
+    transition("healthy", "ill", ~ log(0.2) |
+        fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll_delayed)),
+    # recovery does not depend on it at all
+    transition("ill", "healthy", ~ log(0.5)),
+    # dying while ill depends on a second exposure and on the time spent ill
+    transition("ill", "dead", ~ log(0.1) + 0.1 * t_sojourn |
+        fcumu(t, tz2, z.tz2, f_xyz = f2, ll_fun = ll)),
+    transition("healthy", "lost", ~ log(0.03))),
+  df2, cut = 0:20, censoring_states = "lost")
+
+summary(msm)
+```
+
+Each transition is reported with the exposure that acts on it, and the process is now semi-Markov, because dying while ill looks at the sojourn time -- a property of the process, not of the exposures.
+
+Competing risks need no separate treatment, being the same construction with one origin:
+
+```{r}
+cr <- sim_pexp_cr(
+  list(
+    relapse = ~ log(0.1) | fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll),
+    death   = ~ log(0.05)),
+  df, cut = 0:20)
+table(cr$to, useNA = "ifany")
+```
+
+## Simulating again
+
+The exposure profiles are part of the specification the object carries, so a new realisation needs nothing but the object:
+
+```{r}
+dim(sim_pexp(sim))
+```
+
+New subjects are different.
+A cumulative effect is a function of the subject's own exposure, and nothing in a stored specification could invent a profile for a subject it has never seen, so the exposure columns have to come with the new data:
+
+```{r, error = TRUE}
+sim_pexp(sim, data = data.frame(id = 1:50))
+```
+
+```{r}
+nd <- add_tdc(data.frame(id = 1:50), tz = 0:19, rng_fun = function(nz) rnorm(nz))
+dim(sim_pexp(sim, data = nd))
+```
