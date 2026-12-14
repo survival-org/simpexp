@@ -6,15 +6,28 @@
 #' the time scales and history features that the simulator provides (see
 #' [time_scales]).
 #'
+#' A hazard may also carry a cumulative effect of a time-dependent covariate,
+#' given after a `|` in the formula; see [fcumu()] and `vignette("cumulative-effects")`.
+#' Because the effect belongs to the transition rather than to the process, the
+#' transitions of a multi-state model may carry different exposures, different
+#' lag-lead windows, or none at all.
+#'
 #' @param from Origin state, a single string or number.
 #' @param to Target state, a single string or number.
 #' @param formula One-sided formula for the log-hazard of this transition, e.g.
-#'   `~ log(0.1) + 0.3 * x + 0.05 * t_sojourn`.
+#'   `~ log(0.1) + 0.3 * x + 0.05 * t_sojourn`. A cumulative effect is added
+#'   after a `|`, e.g.
+#'   `~ log(0.1) + 0.3 * x | fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll)`.
 #'
 #' @return An object of class `pexp_transition`.
-#' @seealso [sim_pexp_msm()], [time_scales]
+#' @seealso [sim_pexp_msm()], [time_scales], [fcumu()]
 #' @examples
 #' transition(0, 1, ~ log(0.5) + 0.2 * x)
+#'
+#' # with a cumulative effect of an exposure
+#' ll <- function(t, tz) t >= tz
+#' f <- function(t, tz, z) z * exp(-(t - tz))
+#' transition(0, 1, ~ log(0.5) | fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll))
 #' @export
 transition <- function(from, to, formula) {
   assert_scalar(from)
@@ -29,12 +42,20 @@ transition <- function(from, to, formula) {
     stop("A transition must change the state: `from` and `to` are both '", from, "'.",
       call. = FALSE)
   }
-  structure(list(from = from, to = to, formula = formula), class = "pexp_transition")
+  parts <- split_hazard_formula(formula)
+  cumu  <- parse_cumulative(parts$cumu, environment(formula))
+  structure(list(from = from, to = to, formula = formula, lp = parts$lp,
+    cumulative = cumu), class = "pexp_transition")
 }
 
 #' @export
 format.pexp_transition <- function(x, ...) {
-  paste0(x$from, " -> ", x$to, ": ", deparse1(x$formula[[2L]]))
+  out <- paste0(x$from, " -> ", x$to, ": ", deparse1(x$lp))
+  if (length(x$cumulative)) {
+    out <- paste0(out, " | ",
+      paste(vapply(x$cumulative, format, character(1)), collapse = " + "))
+  }
+  out
 }
 
 #' @export
