@@ -27,8 +27,15 @@ history_vars <- function(states) {
 # formula's environment, such as the `rates` of `~ log(rates[interval])`. They
 # are reported rather than ignored, because the simulator cannot tell what they
 # vary with.
-classify_hazard <- function(formula, covariates = character(), states = character()) {
-  vars <- all.vars(formula[[length(formula)]])
+classify_hazard <- function(formula, covariates = character(), states = character(),
+                            cumulative = list()) {
+  # Only the linear-predictor part is read by name. The cumulative part is a
+  # sum of `fcumu()` calls whose arguments are column names and functions, not
+  # terms of the predictor, so reading it with all.vars() would report the
+  # exposure columns and the user's `f_xyz` as unresolved names. It is reported
+  # from the parsed terms instead, which is also what keeps a hazard that
+  # consists of nothing but a cumulative effect from being called "nothing".
+  vars <- all.vars(split_hazard_formula(formula)$lp)
   ts   <- intersect(vars, time_scale_vars())
   hist <- intersect(vars, history_vars(states))
   covs <- intersect(vars, covariates)
@@ -38,6 +45,10 @@ classify_hazard <- function(formula, covariates = character(), states = characte
   # through a history feature or through the time the state was entered -- is
   # what makes a process non-Markov; `t_sojourn` resets the clock on entry and
   # makes it semi-Markov; everything else measures time since the origin.
+  # A cumulative effect does not enter here. An exposure profile is a covariate
+  # that happens to be a function of time, fixed before follow-up begins and
+  # the same whatever the process does, so a hazard carrying one still depends
+  # on nothing but the current time and the subject's covariates.
   clock <- if (length(hist) || "t_entry" %in% ts) {
     "non-Markov"
   } else if ("t_sojourn" %in% ts) {
@@ -46,11 +57,17 @@ classify_hazard <- function(formula, covariates = character(), states = characte
     "Markov"
   }
 
-  # Headline dependence, strongest first: a hazard that looks at the history
-  # also looks at time, and saying "history" is the more informative of the two.
-  # When the current state was entered is part of the history, so `t_entry` and
-  # `t_sojourn` count as such: unlike `t`, they differ between subjects.
-  dependence <- if (length(hist) || any(c("t_entry", "t_sojourn") %in% ts)) {
+  # Headline dependence, most specific first: a cumulative effect depends on
+  # time and on an exposure at once and is the least guessable of the four, and
+  # a hazard that looks at the history also looks at time, so "history" is the
+  # more informative of those two. When the current state was entered is part of
+  # the history, so `t_entry` and `t_sojourn` count as such: unlike `t`, they
+  # differ between subjects.
+  exposures <- vapply(cumulative, function(z) z$vars[2L], character(1),
+    USE.NAMES = FALSE)
+  dependence <- if (length(cumulative)) {
+    "cumulative"
+  } else if (length(hist) || any(c("t_entry", "t_sojourn") %in% ts)) {
     "history"
   } else if (length(covs)) {
     "covariates"
@@ -61,7 +78,8 @@ classify_hazard <- function(formula, covariates = character(), states = characte
   }
 
   list(vars = vars, time = ts, history = hist, covariates = covs,
-    other = other, clock = clock, dependence = dependence)
+    other = other, cumulative = exposures, clock = clock,
+    dependence = dependence)
 }
 
 # The clock of a whole process: the strongest claim any of its hazards forces.
@@ -82,7 +100,8 @@ classify_spec <- function(spec) {
   states     <- vapply(spec$transitions, `[[`, character(1), "to")
   states     <- unique(c(vapply(spec$transitions, `[[`, character(1), "from"), states))
   out <- lapply(spec$transitions, function(tr) {
-    c(list(from = tr$from, to = tr$to), classify_hazard(tr$formula, covariates, states))
+    c(list(from = tr$from, to = tr$to),
+      classify_hazard(tr$formula, covariates, states, tr$cumulative))
   })
   names(out) <- vapply(spec$transitions, function(tr) paste0(tr$from, "->", tr$to),
     character(1))

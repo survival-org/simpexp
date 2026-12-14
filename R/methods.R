@@ -153,6 +153,8 @@ print.summary.sim_df <- function(x, ...) {
   for (nm in names(x$classification)) {
     z <- x$classification[[nm]]
     detail <- c(
+      if (length(z$cumulative)) paste0("cumulative effect of ",
+        paste(z$cumulative, collapse = ", ")),
       if (length(z$covariates)) paste0("covariates: ", paste(z$covariates, collapse = ", ")),
       if (length(z$time)) paste0("time scales: ", paste(z$time, collapse = ", ")),
       if (length(z$history)) paste0("history: ", paste(z$history, collapse = ", ")),
