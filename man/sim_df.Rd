@@ -30,35 +30,33 @@ by source), \code{clock} and \code{classification}.
 \description{
 \code{sim_pexp()} and its variants return a data frame of class \code{sim_df} that
 carries the specification it was simulated from in the attribute
-\code{"simpexp"}. That makes the object self-describing: \code{summary()} reports what
-the hazards depend on, and handing it back to \code{\link[=sim_pexp]{sim_pexp()}} draws a new
-realisation from the same data-generating process.
+\code{"simpexp"}. \code{summary()} uses it to report what the hazards depend on, and
+passing the object to \code{\link[=sim_pexp]{sim_pexp()}} draws a new realisation from the stored
+specification.
 }
 \details{
 The attribute holds the \code{\link[=transition]{transition()}} objects with their formulas, the time
 grid, the origin, the terminal and censoring states, \code{max_transitions},
 \code{keep_history}, the per-subject input \code{data}, the names of the covariates,
-and -- after \code{\link[=add_censoring]{add_censoring()}} -- what was used to censor.
+and what was used to censor in \code{\link[=add_censoring]{add_censoring()}}, if anything.
 }
 \section{Attribute survival}{
 
-Row subsetting (\code{x[i, ]}, \code{head()}) and \code{rbind()} keep the attribute, so an
-object stays self-describing through the usual manipulations. Selecting
-columns drops it, which includes \code{x[, j, drop = FALSE]} and \code{subset()},
-because those build a new frame from the columns they keep. The data are
-unaffected; only \code{summary()} and regeneration stop working, and \code{print()}
-falls back to printing a plain data frame.
+Row subsetting (\code{x[i, ]}, \code{head()}) and \code{rbind()} keep the attribute;
+\code{rbind()} keeps that of its first argument. Selecting columns drops it, and
+so does \code{subset()}, even if it only selects rows. The data are unaffected,
+but \code{summary()} and simulating again then give an error, and \code{print()} prints
+a plain data frame.
 }
 
 \section{Formula environments}{
 
-The formulas are stored as they were written, environments included. That is
-deliberate: \code{~ log(rates[interval])} finds \code{rates} in the environment the
-formula was created in, and stripping the environments would break exactly
-the hazards that idiom is for. The cost is that whatever else is reachable
-from that environment stays alive as long as the simulated object does, so a
-specification written inside a function that also holds a large object keeps
-that object in memory.
+The formulas are stored with their environments, because a formula such as
+\code{~ log(rates[interval])} looks up \code{rates} in the environment in which it was
+created. If \code{rates} is changed there later, simulating again uses the new
+values. Everything else in that environment also stays in memory as long as
+the simulated object exists, for example a large object in the function that
+created the formula.
 }
 
 \examples{

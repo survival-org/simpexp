@@ -54,22 +54,18 @@ are used as the cause labels, otherwise causes are numbered. May also be a
 \item{censoring_states}{States that end a trajectory with \code{status = 0}, i.e.
 that encode censoring as a competing event. This is how censoring that
 depends on covariates or on the state of the process is expressed; see
-\code{\link[=add_censoring]{add_censoring()}} for censoring applied after the fact. \code{to} still names
-the state that was entered, which is what tells several censoring states
-apart and what distinguishes a censoring state from an ordinary terminal
-state; \code{to = NA} keeps its meaning of follow-up having run out. Available
-for competing risks and multi-state processes. \code{sim_pexp()} has no such
-argument: one formula is one target state, so there would be nothing for a
-censoring state to compete with. Names are checked against the states of
-the transitions, as for \code{terminal_states}.}
+\code{\link[=add_censoring]{add_censoring()}} for censoring applied to simulated trajectories. \code{to}
+names the censoring state that was entered. Available for competing risks
+and multi-state processes, but not for \code{sim_pexp()}, which has only one
+target state. Names are checked against the states of the transitions, as
+for \code{terminal_states}.}
 
 \item{transitions}{A list of \code{\link[=transition]{transition()}} objects, or of
 \code{list(from, to, formula)}. May also be a \code{sim_df}, as for \code{formula}.}
 
 \item{terminal_states}{States that end a trajectory. Defaults to all states
 that have no outgoing transition. Every name must be a state that some
-transition mentions; a name that matches none is an error rather than a
-silently ineffective argument.}
+transition mentions; other names are an error.}
 
 \item{max_transitions}{Guard against processes that never reach a terminal
 state; a warning is issued if it is hit.}
@@ -77,8 +73,9 @@ state; a warning is issued if it is hit.}
 \value{
 A data frame with one row per episode and the columns \code{id},
 \code{episode}, \code{from}, \code{to}, \code{tstart}, \code{tstop}, \code{status}, \code{transition}, plus
-the columns of \code{data}. \code{status = 0} marks an episode that ended without a
-transition, i.e. censoring, and then \code{to} is \code{NA}.
+the columns of \code{data}. \code{status = 0} marks a censored episode: \code{to} is \code{NA}
+if follow-up ended at the last value of \code{cut}, and names the state if the
+process entered one of \code{censoring_states}.
 }
 \description{
 \code{sim_pexp()} simulates single-event data, \code{sim_pexp_cr()} competing risks and
@@ -101,16 +98,20 @@ The returned object carries its own specification (see \link{sim_df}), so passin
 it back in place of the process draws a new realisation from the same
 data-generating process: \code{sim_pexp(sim)} keeps the same subjects and redraws
 their histories, and \code{sim_pexp(sim, data = new_df)} applies the same hazards
-to new subjects, checked against the covariates the hazards use. Any further
-argument written in the call replaces the stored one, so a scenario can be
-varied -- \code{sim_pexp(sim, cut = finer_grid)} -- without rebuilding it; the
-process itself is not overridable this way. Censoring added by
-\code{\link[=add_censoring]{add_censoring()}} is part of what was recorded and is applied again.
+to new subjects, which must have the covariates the hazards use. Other
+arguments of the called function, if given, replace the stored values; the
+transitions cannot be replaced, and \code{origin} must be one of their states.
+Changing \code{cut} can also change the hazards if a formula uses a time scale,
+and a formula that looks up values by \code{interval} has to match the new grid.
 
-All three functions accept such an object and all three hand it to the same
-regenerator, so an object from \code{sim_pexp_msm()} passed to \code{sim_pexp()} still
-regenerates the full multi-state process. \code{\link[=simulate]{simulate()}} is the same operation
-under the standard generic, with \code{nsim} and \code{seed}.
+Censoring added by \code{\link[=add_censoring]{add_censoring()}} is applied again: with \code{rate}, new
+censoring times are drawn; a vector of \code{times} is reused, which requires the
+same subjects.
+
+All three functions accept any \code{sim_df}, so an object from \code{sim_pexp_msm()}
+passed to \code{sim_pexp()} is simulated again as the full multi-state process.
+\code{\link[=simulate]{simulate()}} does the same with the arguments \code{nsim} and \code{seed}; it accepts
+the arguments of all three functions except the process itself.
 }
 
 \examples{
@@ -124,7 +125,7 @@ sim_pexp_cr(list(relapse = ~ log(0.1) + 0.3 * x, death = ~ log(0.05)),
   df, cut = seq(0, 10, by = 0.1)) |> head()
 
 # illness-death with recovery; the hazard of dying while ill grows with the
-# time already spent being ill, which makes the process non-Markov
+# time already spent in the current illness episode (semi-Markov)
 sim_pexp_msm(
   list(
     transition("healthy", "ill",     ~ log(0.4) + 0.3 * x),

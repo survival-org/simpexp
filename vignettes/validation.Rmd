@@ -32,8 +32,8 @@ Where a closed form exists it is the reference, not the other simulator. Two
 simulators agreeing with each other is weaker evidence than both agreeing with
 an exact calculation.
 
-The sections follow the ladder of `vignette("simpexp")`: a single event first,
-then competing risks, then multi-state processes.
+The sections follow the order of `vignette("simpexp")`: single events,
+competing risks, multi-state processes.
 
 ## 1. Single event: `msm::rpexp`
 

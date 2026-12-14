@@ -68,11 +68,11 @@ regenerate_sim <- function(object, overrides = list()) {
   out
 }
 
-#' Simulate from a fitted specification
+#' Simulate again from a simulated object
 #'
-#' The standard generic for drawing new realisations, equivalent to handing the
-#' object back to [sim_pexp()] but following the convention of
-#' [stats::simulate()] for `nsim` and `seed`.
+#' Draws new realisations from the specification stored in a `sim_df`, as
+#' [sim_pexp()] does when it is given such an object, with `nsim` and `seed` as
+#' in [stats::simulate()].
 #'
 #' @param object A `sim_df`, see [sim_df].
 #' @param nsim Number of realisations to draw. With `nsim = 1` the realisation

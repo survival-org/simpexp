@@ -35,15 +35,14 @@ trajectory at its censoring time, shortens the episode that contains it and
 drops everything after it.
 }
 \details{
-Censoring that depends on covariates or on the state of the process does not
-need this function, and cannot be produced by it: the censoring time has to
-be drawn in competition with the event rather than from a distribution that
-knows nothing about the subject. Give it its own hazard instead -- for a
-single event a second cause in \code{\link[=sim_pexp_cr]{sim_pexp_cr()}}, for a multi-state process a
-further transition -- and name it in \code{censoring_states}, so that entering it
-is reported as censoring rather than as an event. That is the natural way to
-express dependent censoring -- \emph{dependent} in the sense of covariates,
-not of the unobserved future.
+Censoring times drawn with \code{rate} do not depend on the subject. Times that
+depend on baseline covariates can be passed as \code{times}. To simulate censoring
+whose hazard depends on covariates or on the state or history of the process,
+give it its own formula: for a single event as a second cause in
+\code{\link[=sim_pexp_cr]{sim_pexp_cr()}}, for a multi-state process as a further transition in
+\code{\link[=sim_pexp_msm]{sim_pexp_msm()}}. Name that cause or state in \code{censoring_states}, so that
+entering it gives \code{status = 0}. Such censoring can depend on the subject's
+covariates and past, but not on its unobserved future.
 }
 \examples{
 df  <- data.frame(x = rnorm(100))

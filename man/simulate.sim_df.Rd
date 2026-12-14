@@ -2,7 +2,7 @@
 % Please edit documentation in R/regenerate.R
 \name{simulate.sim_df}
 \alias{simulate.sim_df}
-\title{Simulate from a fitted specification}
+\title{Simulate again from a simulated object}
 \usage{
 \method{simulate}{sim_df}(object, nsim = 1, seed = NULL, ...)
 }
@@ -22,9 +22,9 @@ restored afterwards. The seed used is attached as the attribute \code{"seed"}.}
 A \code{sim_df}, or a list of them when \code{nsim > 1}.
 }
 \description{
-The standard generic for drawing new realisations, equivalent to handing the
-object back to \code{\link[=sim_pexp]{sim_pexp()}} but following the convention of
-\code{\link[stats:simulate]{stats::simulate()}} for \code{nsim} and \code{seed}.
+Draws new realisations from the specification stored in a \code{sim_df}, as
+\code{\link[=sim_pexp]{sim_pexp()}} does when it is given such an object, with \code{nsim} and \code{seed} as
+in \code{\link[stats:simulate]{stats::simulate()}}.
 }
 \examples{
 sim <- sim_pexp(~ log(0.2) + 0.3 * x, data.frame(x = rnorm(100)),

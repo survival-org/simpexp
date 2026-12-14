@@ -2,31 +2,29 @@
 #'
 #' `sim_pexp()` and its variants return a data frame of class `sim_df` that
 #' carries the specification it was simulated from in the attribute
-#' `"simpexp"`. That makes the object self-describing: `summary()` reports what
-#' the hazards depend on, and handing it back to [sim_pexp()] draws a new
-#' realisation from the same data-generating process.
+#' `"simpexp"`. `summary()` uses it to report what the hazards depend on, and
+#' passing the object to [sim_pexp()] draws a new realisation from the stored
+#' specification.
 #'
 #' The attribute holds the [transition()] objects with their formulas, the time
 #' grid, the origin, the terminal and censoring states, `max_transitions`,
 #' `keep_history`, the per-subject input `data`, the names of the covariates,
-#' and -- after [add_censoring()] -- what was used to censor.
+#' and what was used to censor in [add_censoring()], if anything.
 #'
 #' @section Attribute survival:
-#' Row subsetting (`x[i, ]`, `head()`) and `rbind()` keep the attribute, so an
-#' object stays self-describing through the usual manipulations. Selecting
-#' columns drops it, which includes `x[, j, drop = FALSE]` and `subset()`,
-#' because those build a new frame from the columns they keep. The data are
-#' unaffected; only `summary()` and regeneration stop working, and `print()`
-#' falls back to printing a plain data frame.
+#' Row subsetting (`x[i, ]`, `head()`) and `rbind()` keep the attribute;
+#' `rbind()` keeps that of its first argument. Selecting columns drops it, and
+#' so does `subset()`, even if it only selects rows. The data are unaffected,
+#' but `summary()` and simulating again then give an error, and `print()` prints
+#' a plain data frame.
 #'
 #' @section Formula environments:
-#' The formulas are stored as they were written, environments included. That is
-#' deliberate: `~ log(rates[interval])` finds `rates` in the environment the
-#' formula was created in, and stripping the environments would break exactly
-#' the hazards that idiom is for. The cost is that whatever else is reachable
-#' from that environment stays alive as long as the simulated object does, so a
-#' specification written inside a function that also holds a large object keeps
-#' that object in memory.
+#' The formulas are stored with their environments, because a formula such as
+#' `~ log(rates[interval])` looks up `rates` in the environment in which it was
+#' created. If `rates` is changed there later, simulating again uses the new
+#' values. Everything else in that environment also stays in memory as long as
+#' the simulated object exists, for example a large object in the function that
+#' created the formula.
 #'
 #' @param x,object A `sim_df`, as returned by [sim_pexp()], [sim_pexp_cr()] or
 #'   [sim_pexp_msm()].

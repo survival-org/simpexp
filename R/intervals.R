@@ -27,7 +27,7 @@
 #'   \item{`n_visits_<state>`}{Number of visits to `<state>` so far, including
 #'     the current state.}
 #'   \item{`t_total_<state>`}{Time spent in `<state>` before the current
-#'     interval.}
+#'     episode. Time in the current episode is `t_sojourn`.}
 #' }
 #' A process whose hazards use only `t` is Markov; one that uses `t_sojourn`
 #' is semi-Markov; one that uses the history features is non-Markov.

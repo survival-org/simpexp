@@ -34,7 +34,7 @@ given as one value per interval can be used directly:
 \item{\verb{n_visits_<state>}}{Number of visits to \verb{<state>} so far, including
 the current state.}
 \item{\verb{t_total_<state>}}{Time spent in \verb{<state>} before the current
-interval.}
+episode. Time in the current episode is \code{t_sojourn}.}
 }
 A process whose hazards use only \code{t} is Markov; one that uses \code{t_sojourn}
 is semi-Markov; one that uses the history features is non-Markov.
