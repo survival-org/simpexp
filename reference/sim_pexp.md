@@ -10,7 +10,14 @@ differ only in how the process is specified.
 ``` r
 sim_pexp(formula, data, cut, origin = "0", keep_history = FALSE)
 
-sim_pexp_cr(formulas, data, cut, origin = "0", keep_history = FALSE)
+sim_pexp_cr(
+  formulas,
+  data,
+  cut,
+  origin = "0",
+  censoring_states = character(),
+  keep_history = FALSE
+)
 
 sim_pexp_msm(
   transitions,
@@ -27,7 +34,8 @@ sim_pexp_msm(
 
 - formula:
 
-  One-sided formula for the log-hazard (single event).
+  One-sided formula for the log-hazard (single event), or a `sim_df` to
+  simulate from again.
 
 - data:
 
@@ -57,18 +65,8 @@ sim_pexp_msm(
 - formulas:
 
   A list of one-sided formulas, one per competing cause. Names are used
-  as the cause labels, otherwise causes are numbered.
-
-- transitions:
-
-  A list of
-  [`transition()`](https://survival-org.github.io/simpexp/reference/transition.md)
-  objects, or of `list(from, to, formula)`.
-
-- terminal_states:
-
-  States that end a trajectory. Defaults to all states that have no
-  outgoing transition.
+  as the cause labels, otherwise causes are numbered. May also be a
+  `sim_df`, as for `formula`.
 
 - censoring_states:
 
@@ -76,7 +74,28 @@ sim_pexp_msm(
   censoring as a competing event. This is how censoring that depends on
   covariates or on the state of the process is expressed; see
   [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
-  for censoring applied after the fact.
+  for censoring applied after the fact. `to` still names the state that
+  was entered, which is what tells several censoring states apart and
+  what distinguishes a censoring state from an ordinary terminal state;
+  `to = NA` keeps its meaning of follow-up having run out. Available for
+  competing risks and multi-state processes. `sim_pexp()` has no such
+  argument: one formula is one target state, so there would be nothing
+  for a censoring state to compete with. Names are checked against the
+  states of the transitions, as for `terminal_states`.
+
+- transitions:
+
+  A list of
+  [`transition()`](https://survival-org.github.io/simpexp/reference/transition.md)
+  objects, or of `list(from, to, formula)`. May also be a `sim_df`, as
+  for `formula`.
+
+- terminal_states:
+
+  States that end a trajectory. Defaults to all states that have no
+  outgoing transition. Every name must be a state that some transition
+  mentions; a name that matches none is an error rather than a silently
+  ineffective argument.
 
 - max_transitions:
 
@@ -101,8 +120,33 @@ falls. The grid is therefore part of the model, not a numerical tuning
 parameter: a hazard that varies quickly needs a fine grid to be
 represented faithfully.
 
+## Simulating again from a simulated object
+
+The returned object carries its own specification (see
+[sim_df](https://survival-org.github.io/simpexp/reference/sim_df.md)),
+so passing it back in place of the process draws a new realisation from
+the same data-generating process: `sim_pexp(sim)` keeps the same
+subjects and redraws their histories, and `sim_pexp(sim, data = new_df)`
+applies the same hazards to new subjects, checked against the covariates
+the hazards use. Any further argument written in the call replaces the
+stored one, so a scenario can be varied –
+`sim_pexp(sim, cut = finer_grid)` – without rebuilding it; the process
+itself is not overridable this way. Censoring added by
+[`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
+is part of what was recorded and is applied again.
+
+All three functions accept such an object and all three hand it to the
+same regenerator, so an object from `sim_pexp_msm()` passed to
+`sim_pexp()` still regenerates the full multi-state process.
+[`simulate()`](https://rdrr.io/r/stats/simulate.html) is the same
+operation under the standard generic, with `nsim` and `seed`.
+
 ## See also
 
+[sim_df](https://survival-org.github.io/simpexp/reference/sim_df.md) for
+the returned object, its [`print()`](https://rdrr.io/r/base/print.html)
+and [`summary()`](https://rdrr.io/r/base/summary.html) methods and the
+specification it carries,
 [time_scales](https://survival-org.github.io/simpexp/reference/time_scales.md)
 for what a hazard formula may depend on,
 [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
@@ -115,24 +159,28 @@ df <- data.frame(x = rnorm(50))
 
 # single event, hazard increasing in time
 sim_pexp(~ log(0.1) + 0.05 * t + 0.3 * x, df, cut = seq(0, 10, by = 0.1)) |> head()
-#>   id episode from   to tstart     tstop status transition          x
-#> 1  1       1    0    1      0  2.451034      1       0->1 -1.4726915
-#> 2  2       1    0    1      0  2.306163      1       0->1  0.1236927
-#> 3  3       1    0 <NA>      0 10.000000      0       <NA> -1.0955924
-#> 4  4       1    0    1      0  5.914207      1       0->1  0.3883423
-#> 5  5       1    0 <NA>      0 10.000000      0       <NA> -0.7550303
-#> 6  6       1    0    1      0  2.445891      1       0->1 -1.2316026
+#> # A sim_df: 6 × 9
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
+#>   id episode from   to tstart     tstop status transition           x
+#> 1  1       1    0    1      0  2.068375      1       0->1  1.45391292
+#> 2  2       1    0    1      0  4.619975      1       0->1 -0.08591198
+#> 3  3       1    0    1      0  3.213689      1       0->1 -0.61756875
+#> 4  4       1    0 <NA>      0 10.000000      0       <NA> -0.21826025
+#> 5  5       1    0 <NA>      0 10.000000      0       <NA> -1.32600521
+#> 6  6       1    0    1      0  1.959184      1       0->1 -2.36220890
 
 # competing risks
 sim_pexp_cr(list(relapse = ~ log(0.1) + 0.3 * x, death = ~ log(0.05)),
   df, cut = seq(0, 10, by = 0.1)) |> head()
-#>   id episode from      to tstart     tstop status transition          x
-#> 1  1       1    0   death      0  1.220442      1   0->death -1.4726915
-#> 2  2       1    0   death      0  2.555442      1   0->death  0.1236927
-#> 3  3       1    0   death      0  3.291608      1   0->death -1.0955924
-#> 4  4       1    0    <NA>      0 10.000000      0       <NA>  0.3883423
-#> 5  5       1    0 relapse      0  8.370190      1 0->relapse -0.7550303
-#> 6  6       1    0 relapse      0  1.481785      1 0->relapse -1.2316026
+#> # A sim_df: 6 × 9
+#> # states: 0, relapse, death  |  transitions: 2  |  grid: [0, 10], 100 intervals
+#>   id episode from      to tstart       tstop status transition           x
+#> 1  1       1    0 relapse      0  2.43332321      1 0->relapse  1.45391292
+#> 2  2       1    0 relapse      0  4.38024771      1 0->relapse -0.08591198
+#> 3  3       1    0   death      0  0.08938149      1   0->death -0.61756875
+#> 4  4       1    0    <NA>      0 10.00000000      0       <NA> -0.21826025
+#> 5  5       1    0   death      0  6.41159345      1   0->death -1.32600521
+#> 6  6       1    0   death      0  3.54551243      1   0->death -2.36220890
 
 # illness-death with recovery; the hazard of dying while ill grows with the
 # time already spent being ill, which makes the process non-Markov
@@ -144,11 +192,13 @@ sim_pexp_msm(
     transition("ill",     "dead",    ~ log(0.05) + 0.15 * t_sojourn)
   ),
   df, cut = seq(0, 10, by = 0.1)) |> head()
-#>   id episode    from      to   tstart     tstop status    transition          x
-#> 1  1       1 healthy    dead 0.000000  2.001132      1 healthy->dead -1.4726915
-#> 2  2       1 healthy     ill 0.000000  5.834358      1  healthy->ill  0.1236927
-#> 3  2       2     ill healthy 5.834358  8.166126      1  ill->healthy  0.1236927
-#> 4  2       3 healthy    <NA> 8.166126 10.000000      0          <NA>  0.1236927
-#> 5  3       1 healthy     ill 0.000000  1.575736      1  healthy->ill -1.0955924
-#> 6  3       2     ill healthy 1.575736  2.576441      1  ill->healthy -1.0955924
+#> # A sim_df: 6 × 9
+#> # states: healthy, ill, dead  |  transitions: 4  |  grid: [0, 10], 100 intervals
+#>   id episode    from      to   tstart     tstop status   transition           x
+#> 1  1       1 healthy     ill 0.000000  3.637809      1 healthy->ill  1.45391292
+#> 2  1       2     ill healthy 3.637809  9.088027      1 ill->healthy  1.45391292
+#> 3  1       3 healthy    <NA> 9.088027 10.000000      0         <NA>  1.45391292
+#> 4  2       1 healthy     ill 0.000000  2.350541      1 healthy->ill -0.08591198
+#> 5  2       2     ill healthy 2.350541  2.781645      1 ill->healthy -0.08591198
+#> 6  2       3 healthy     ill 2.781645  4.106350      1 healthy->ill -0.08591198
 ```

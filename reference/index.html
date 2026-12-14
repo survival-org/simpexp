@@ -18,7 +18,8 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/simpexp.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/hazards.html">Specifying hazards</a></li>
+    <li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
     <li><a class="dropdown-item" href="../articles/censoring.html">Censoring</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation against other simulators</a></li>
   </ul></li>
@@ -93,6 +94,29 @@
 
         </dt>
         <dd>Censor simulated event histories</dd>
+      </dl></div><div class="section level2">
+      <h2 id="inspect-and-simulate-again">Inspect and simulate again<a class="anchor" aria-label="anchor" href="#inspect-and-simulate-again"></a></h2>
+
+      <div class="section-desc"><p>The returned object carries the specification it was simulated from, so it can describe itself and be simulated from again.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="sim_df.html">print(<i>&lt;sim_df&gt;</i>)</a></code> <code><a href="sim_df.html">summary(<i>&lt;sim_df&gt;</i>)</a></code> <code><a href="sim_df.html">print(<i>&lt;summary.sim_df&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Simulated event histories</dd>
+
+        <dt>
+
+          <code><a href="simulate.sim_df.html">simulate(<i>&lt;sim_df&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Simulate from a fitted specification</dd>
       </dl></div><div class="section level2">
       <h2 id="package">Package<a class="anchor" aria-label="anchor" href="#package"></a></h2>
 

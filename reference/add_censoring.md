@@ -48,13 +48,15 @@ before their first episode begins drop out entirely.
 ## Details
 
 Censoring that depends on covariates or on the state of the process does
-not need this function: give the process a transition into a censoring
-state and name that state in `censoring_states` of
-[`sim_pexp_msm()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md).
-The engine then draws the censoring time from its own hazard, in
-competition with the other transitions, which is the natural way to
-express dependent censoring – *dependent* in the sense of covariates,
-not of the unobserved future.
+not need this function, and cannot be produced by it: the censoring time
+has to be drawn in competition with the event rather than from a
+distribution that knows nothing about the subject. Give it its own
+hazard instead – for a single event a second cause in
+[`sim_pexp_cr()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md),
+for a multi-state process a further transition – and name it in
+`censoring_states`, so that entering it is reported as censoring rather
+than as an event. That is the natural way to express dependent censoring
+– *dependent* in the sense of covariates, not of the unobserved future.
 
 ## Examples
 
@@ -62,6 +64,8 @@ not of the unobserved future.
 df  <- data.frame(x = rnorm(100))
 sim <- sim_pexp(~ log(0.2) + 0.3 * x, df, cut = seq(0, 10, by = 0.1))
 add_censoring(sim, rate = 0.1) |> head()
+#> # A sim_df: 6 × 9
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from   to tstart     tstop status transition            x
 #> 1  1       1    0    1      0 8.2974118      1       0->1 -1.400043517
 #> 2  2       1    0    1      0 0.1030237      1       0->1  0.255317055
@@ -72,6 +76,8 @@ add_censoring(sim, rate = 0.1) |> head()
 
 # fixed end of follow-up per subject, e.g. staggered study entry
 add_censoring(sim, times = runif(100, 2, 10)) |> head()
+#> # A sim_df: 6 × 9
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from   to tstart     tstop status transition            x
 #> 1  1       1    0 <NA>      0 7.9441459      0       <NA> -1.400043517
 #> 2  2       1    0    1      0 0.1030237      1       0->1  0.255317055

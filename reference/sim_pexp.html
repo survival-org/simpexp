@@ -24,7 +24,8 @@ process is specified."></head><body>
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/simpexp.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/hazards.html">Specifying hazards</a></li>
+    <li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
     <li><a class="dropdown-item" href="../articles/censoring.html">Censoring</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation against other simulators</a></li>
   </ul></li>
@@ -57,7 +58,14 @@ process is specified.</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">sim_pexp</span><span class="op">(</span><span class="va">formula</span>, <span class="va">data</span>, <span class="va">cut</span>, origin <span class="op">=</span> <span class="st">"0"</span>, keep_history <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">sim_pexp_cr</span><span class="op">(</span><span class="va">formulas</span>, <span class="va">data</span>, <span class="va">cut</span>, origin <span class="op">=</span> <span class="st">"0"</span>, keep_history <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu">sim_pexp_cr</span><span class="op">(</span></span>
+<span>  <span class="va">formulas</span>,</span>
+<span>  <span class="va">data</span>,</span>
+<span>  <span class="va">cut</span>,</span>
+<span>  origin <span class="op">=</span> <span class="st">"0"</span>,</span>
+<span>  censoring_states <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  keep_history <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">sim_pexp_msm</span><span class="op">(</span></span>
 <span>  <span class="va">transitions</span>,</span>
@@ -75,7 +83,8 @@ process is specified.</p>
 
 
 <dl><dt id="arg-formula">formula<a class="anchor" aria-label="anchor" href="#arg-formula"></a></dt>
-<dd><p>One-sided formula for the log-hazard (single event).</p></dd>
+<dd><p>One-sided formula for the log-hazard (single event), or a
+<code>sim_df</code> to simulate from again.</p></dd>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
@@ -104,24 +113,34 @@ to recover, so they are useful as oracle features in a simulation study.</p></dd
 
 <dt id="arg-formulas">formulas<a class="anchor" aria-label="anchor" href="#arg-formulas"></a></dt>
 <dd><p>A list of one-sided formulas, one per competing cause. Names
-are used as the cause labels, otherwise causes are numbered.</p></dd>
-
-
-<dt id="arg-transitions">transitions<a class="anchor" aria-label="anchor" href="#arg-transitions"></a></dt>
-<dd><p>A list of <code><a href="transition.html">transition()</a></code> objects, or of
-<code>list(from, to, formula)</code>.</p></dd>
-
-
-<dt id="arg-terminal-states">terminal_states<a class="anchor" aria-label="anchor" href="#arg-terminal-states"></a></dt>
-<dd><p>States that end a trajectory. Defaults to all states
-that have no outgoing transition.</p></dd>
+are used as the cause labels, otherwise causes are numbered. May also be a
+<code>sim_df</code>, as for <code>formula</code>.</p></dd>
 
 
 <dt id="arg-censoring-states">censoring_states<a class="anchor" aria-label="anchor" href="#arg-censoring-states"></a></dt>
 <dd><p>States that end a trajectory with <code>status = 0</code>, i.e.
 that encode censoring as a competing event. This is how censoring that
 depends on covariates or on the state of the process is expressed; see
-<code><a href="add_censoring.html">add_censoring()</a></code> for censoring applied after the fact.</p></dd>
+<code><a href="add_censoring.html">add_censoring()</a></code> for censoring applied after the fact. <code>to</code> still names
+the state that was entered, which is what tells several censoring states
+apart and what distinguishes a censoring state from an ordinary terminal
+state; <code>to = NA</code> keeps its meaning of follow-up having run out. Available
+for competing risks and multi-state processes. <code>sim_pexp()</code> has no such
+argument: one formula is one target state, so there would be nothing for a
+censoring state to compete with. Names are checked against the states of
+the transitions, as for <code>terminal_states</code>.</p></dd>
+
+
+<dt id="arg-transitions">transitions<a class="anchor" aria-label="anchor" href="#arg-transitions"></a></dt>
+<dd><p>A list of <code><a href="transition.html">transition()</a></code> objects, or of
+<code>list(from, to, formula)</code>. May also be a <code>sim_df</code>, as for <code>formula</code>.</p></dd>
+
+
+<dt id="arg-terminal-states">terminal_states<a class="anchor" aria-label="anchor" href="#arg-terminal-states"></a></dt>
+<dd><p>States that end a trajectory. Defaults to all states
+that have no outgoing transition. Every name must be a state that some
+transition mentions; a name that matches none is an error rather than a
+silently ineffective argument.</p></dd>
 
 
 <dt id="arg-max-transitions">max_transitions<a class="anchor" aria-label="anchor" href="#arg-max-transitions"></a></dt>
@@ -147,8 +166,28 @@ not a numerical tuning parameter: a hazard that varies quickly needs a fine
 grid to be represented faithfully.</p>
     </div>
     <div class="section level2">
+    <h2 id="simulating-again-from-a-simulated-object">Simulating again from a simulated object<a class="anchor" aria-label="anchor" href="#simulating-again-from-a-simulated-object"></a></h2>
+
+
+<p>The returned object carries its own specification (see <a href="sim_df.html">sim_df</a>), so passing
+it back in place of the process draws a new realisation from the same
+data-generating process: <code>sim_pexp(sim)</code> keeps the same subjects and redraws
+their histories, and <code>sim_pexp(sim, data = new_df)</code> applies the same hazards
+to new subjects, checked against the covariates the hazards use. Any further
+argument written in the call replaces the stored one, so a scenario can be
+varied – <code>sim_pexp(sim, cut = finer_grid)</code> – without rebuilding it; the
+process itself is not overridable this way. Censoring added by
+<code><a href="add_censoring.html">add_censoring()</a></code> is part of what was recorded and is applied again.</p>
+<p>All three functions accept such an object and all three hand it to the same
+regenerator, so an object from <code>sim_pexp_msm()</code> passed to <code>sim_pexp()</code> still
+regenerates the full multi-state process. <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> is the same operation
+under the standard generic, with <code>nsim</code> and <code>seed</code>.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><a href="time_scales.html">time_scales</a> for what a hazard formula may depend on,
+    <div class="dont-index"><p><a href="sim_df.html">sim_df</a> for the returned object, its <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>
+methods and the specification it carries, <a href="time_scales.html">time_scales</a> for what a hazard
+formula may depend on,
 <code><a href="add_censoring.html">add_censoring()</a></code> for censoring that is not administrative.</p></div>
     </div>
 
@@ -158,24 +197,28 @@ grid to be represented faithfully.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># single event, hazard increasing in time</span></span></span>
 <span class="r-in"><span><span class="fu">sim_pexp</span><span class="op">(</span><span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.1</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.05</span> <span class="op">*</span> <span class="va">t</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> <span class="va">x</span>, <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   id episode from   to tstart     tstop status transition          x</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1    0    1      0  2.451034      1       0-&gt;1 -1.4726915</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1    0    1      0  2.306163      1       0-&gt;1  0.1236927</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  3       1    0 &lt;NA&gt;      0 10.000000      0       &lt;NA&gt; -1.0955924</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  4       1    0    1      0  5.914207      1       0-&gt;1  0.3883423</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  5       1    0 &lt;NA&gt;      0 10.000000      0       &lt;NA&gt; -0.7550303</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  6       1    0    1      0  2.445891      1       0-&gt;1 -1.2316026</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # A sim_df: 6 × 9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   id episode from   to tstart     tstop status transition           x</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1    0    1      0  2.068375      1       0-&gt;1  1.45391292</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1    0    1      0  4.619975      1       0-&gt;1 -0.08591198</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  3       1    0    1      0  3.213689      1       0-&gt;1 -0.61756875</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  4       1    0 &lt;NA&gt;      0 10.000000      0       &lt;NA&gt; -0.21826025</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  5       1    0 &lt;NA&gt;      0 10.000000      0       &lt;NA&gt; -1.32600521</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  6       1    0    1      0  1.959184      1       0-&gt;1 -2.36220890</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># competing risks</span></span></span>
 <span class="r-in"><span><span class="fu">sim_pexp_cr</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>relapse <span class="op">=</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.1</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> <span class="va">x</span>, death <span class="op">=</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.05</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   id episode from      to tstart     tstop status transition          x</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1    0   death      0  1.220442      1   0-&gt;death -1.4726915</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1    0   death      0  2.555442      1   0-&gt;death  0.1236927</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  3       1    0   death      0  3.291608      1   0-&gt;death -1.0955924</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  4       1    0    &lt;NA&gt;      0 10.000000      0       &lt;NA&gt;  0.3883423</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  5       1    0 relapse      0  8.370190      1 0-&gt;relapse -0.7550303</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  6       1    0 relapse      0  1.481785      1 0-&gt;relapse -1.2316026</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # A sim_df: 6 × 9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # states: 0, relapse, death  |  transitions: 2  |  grid: [0, 10], 100 intervals</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   id episode from      to tstart       tstop status transition           x</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1    0 relapse      0  2.43332321      1 0-&gt;relapse  1.45391292</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1    0 relapse      0  4.38024771      1 0-&gt;relapse -0.08591198</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  3       1    0   death      0  0.08938149      1   0-&gt;death -0.61756875</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  4       1    0    &lt;NA&gt;      0 10.00000000      0       &lt;NA&gt; -0.21826025</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  5       1    0   death      0  6.41159345      1   0-&gt;death -1.32600521</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  6       1    0   death      0  3.54551243      1   0-&gt;death -2.36220890</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># illness-death with recovery; the hazard of dying while ill grows with the</span></span></span>
 <span class="r-in"><span><span class="co"># time already spent being ill, which makes the process non-Markov</span></span></span>
@@ -187,13 +230,15 @@ grid to be represented faithfully.</p>
 <span class="r-in"><span>    <span class="fu"><a href="transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>,     <span class="st">"dead"</span>,    <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.05</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.15</span> <span class="op">*</span> <span class="va">t_sojourn</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   id episode    from      to   tstart     tstop status    transition          x</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1 healthy    dead 0.000000  2.001132      1 healthy-&gt;dead -1.4726915</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1 healthy     ill 0.000000  5.834358      1  healthy-&gt;ill  0.1236927</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3  2       2     ill healthy 5.834358  8.166126      1  ill-&gt;healthy  0.1236927</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4  2       3 healthy    &lt;NA&gt; 8.166126 10.000000      0          &lt;NA&gt;  0.1236927</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  3       1 healthy     ill 0.000000  1.575736      1  healthy-&gt;ill -1.0955924</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6  3       2     ill healthy 1.575736  2.576441      1  ill-&gt;healthy -1.0955924</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # A sim_df: 6 × 9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # states: healthy, ill, dead  |  transitions: 4  |  grid: [0, 10], 100 intervals</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   id episode    from      to   tstart     tstop status   transition           x</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1 healthy     ill 0.000000  3.637809      1 healthy-&gt;ill  1.45391292</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  1       2     ill healthy 3.637809  9.088027      1 ill-&gt;healthy  1.45391292</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  1       3 healthy    &lt;NA&gt; 9.088027 10.000000      0         &lt;NA&gt;  1.45391292</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  2       1 healthy     ill 0.000000  2.350541      1 healthy-&gt;ill -0.08591198</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  2       2     ill healthy 2.350541  2.781645      1 ill-&gt;healthy -0.08591198</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  2       3 healthy     ill 2.781645  4.106350      1 healthy-&gt;ill -0.08591198</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

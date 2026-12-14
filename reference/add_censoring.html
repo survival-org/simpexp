@@ -24,7 +24,8 @@ drops everything after it."></head><body>
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/simpexp.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/hazards.html">Specifying hazards</a></li>
+    <li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
     <li><a class="dropdown-item" href="../articles/censoring.html">Censoring</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation against other simulators</a></li>
   </ul></li>
@@ -94,11 +95,14 @@ their first episode begins drop out entirely.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Censoring that depends on covariates or on the state of the process does not
-need this function: give the process a transition into a censoring state and
-name that state in <code>censoring_states</code> of <code><a href="sim_pexp.html">sim_pexp_msm()</a></code>. The engine then
-draws the censoring time from its own hazard, in competition with the other
-transitions, which is the natural way to express dependent censoring –
-<em>dependent</em> in the sense of covariates, not of the unobserved future.</p>
+need this function, and cannot be produced by it: the censoring time has to
+be drawn in competition with the event rather than from a distribution that
+knows nothing about the subject. Give it its own hazard instead – for a
+single event a second cause in <code><a href="sim_pexp.html">sim_pexp_cr()</a></code>, for a multi-state process a
+further transition – and name it in <code>censoring_states</code>, so that entering it
+is reported as censoring rather than as an event. That is the natural way to
+express dependent censoring – <em>dependent</em> in the sense of covariates,
+not of the unobserved future.</p>
     </div>
 
     <div class="section level2">
@@ -106,6 +110,8 @@ transitions, which is the natural way to express dependent censoring –
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">df</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_pexp.html">sim_pexp</a></span><span class="op">(</span><span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.2</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> <span class="va">x</span>, <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">add_censoring</span><span class="op">(</span><span class="va">sim</span>, rate <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # A sim_df: 6 × 9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   id episode from   to tstart     tstop status transition            x</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1    0    1      0 8.2974118      1       0-&gt;1 -1.400043517</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1    0    1      0 0.1030237      1       0-&gt;1  0.255317055</span>
@@ -116,6 +122,8 @@ transitions, which is the natural way to express dependent censoring –
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># fixed end of follow-up per subject, e.g. staggered study entry</span></span></span>
 <span class="r-in"><span><span class="fu">add_censoring</span><span class="op">(</span><span class="va">sim</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">2</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # A sim_df: 6 × 9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   id episode from   to tstart     tstop status transition            x</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1  1       1    0 &lt;NA&gt;      0 7.9441459      0       &lt;NA&gt; -1.400043517</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2  2       1    0    1      0 0.1030237      1       0-&gt;1  0.255317055</span>

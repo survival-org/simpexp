@@ -32,7 +32,8 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
+<li><a class="dropdown-item" href="../articles/hazards.html">Specifying hazards</a></li>
+    <li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
     <li><a class="dropdown-item" href="../articles/censoring.html">Censoring</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation against other simulators</a></li>
   </ul>
@@ -70,7 +71,12 @@
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://survival-org.github.io/simpexp/">simpexp</a></span><span class="op">)</span></span></code></pre></div>
 <p>There are three kinds of censoring, and they are three different
-things, not three settings of one option.</p>
+things, not three settings of one option. Administrative censoring is a
+property of the study window, independent random censoring is a second,
+unrelated clock, and dependent censoring is part of the process that
+generates the data. Only the third one changes what a correct estimator
+has to do, which is why it is the one worth getting right in a
+simulation.</p>
 <div class="section level2">
 <h2 id="administrative-censoring-happens-by-itself">Administrative censoring happens by itself<a class="anchor" aria-label="anchor" href="#administrative-censoring-happens-by-itself"></a>
 </h2>
@@ -134,12 +140,183 @@ lands, and the later episodes of that subject disappear:</p>
 <h2 id="dependent-censoring-belongs-in-the-process">Dependent censoring belongs in the process<a class="anchor" aria-label="anchor" href="#dependent-censoring-belongs-in-the-process"></a>
 </h2>
 <p>If the censoring hazard depends on covariates or on the state of the
-process, cutting afterwards is the wrong construction: the censoring
-time would have to be drawn in competition with the other transitions,
-not independently of them. Express it as what it is – a transition into
-a state that ends the trajectory without an event:</p>
+process, cutting afterwards is the wrong construction.
+<code><a href="../reference/add_censoring.html">add_censoring()</a></code> draws the censoring time from a
+distribution that knows nothing about the subject, so no argument to it
+can produce a censoring time that competes with the event: competition
+is a property of the hazards, not of the marginal distribution of the
+times. The right construction is to let censoring be what it is –
+another cause, drawn in competition with the event.</p>
+<p>Whether that censoring is benign or not is a property of the
+<strong>formula</strong>, not of the row it produces. There is no label
+on an episode that could say it, because a censoring state with a
+constant hazard, <code><a href="../reference/add_censoring.html">add_censoring()</a></code> with an exponential rate,
+and the end of the grid are the same thing statistically. What can be
+read off a formula is which of the names the simulator provides it uses,
+and that gives four cases:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>censoring hazard</th>
+<th>depends on</th>
+<th>consequence</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>~ log(0.08)</code></td>
+<td>nothing</td>
+<td>censoring is independent of everything</td>
+</tr>
+<tr class="even">
+<td><code>~ log(0.08) + 0.05 * t</code></td>
+<td>time only</td>
+<td>still independent of the subject</td>
+</tr>
+<tr class="odd">
+<td><code>~ log(0.08) + 0.5 * x</code></td>
+<td>covariates</td>
+<td>dependent, and <code>x</code> is observed</td>
+</tr>
+<tr class="even">
+<td><code>~ log(0.08) + 0.3 * n_visits_ill</code></td>
+<td>the subject’s own history</td>
+<td>dependent on the path so far</td>
+</tr>
+</tbody>
+</table>
+<p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> reports this split for every transition of a
+simulated object, so the classification does not have to be kept in
+one’s head. Note what the last two cases are not: this simulator draws
+each trajectory from that subject’s own covariates and history, so it
+cannot make censoring depend on the unobserved residual lifetime, and it
+cannot produce type II censoring, which needs a stopping rule across
+subjects.</p>
+<div class="section level3">
+<h3 id="a-single-event">A single event<a class="anchor" aria-label="anchor" href="#a-single-event"></a>
+</h3>
+<p>With one event of interest, the process has two causes: the event and
+loss to follow-up. That is <code><a href="../reference/sim_pexp.html">sim_pexp_cr()</a></code> with a second
+formula, and the dependence on covariates goes into it exactly as it
+would into any other hazard.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sim_pexp.html">sim_pexp_msm</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">n</span>    <span class="op">&lt;-</span> <span class="fl">10000</span></span>
+<span><span class="va">grid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
+<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">n</span>, frail <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">dep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sim_pexp.html">sim_pexp_cr</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>event <span class="op">=</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.10</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1.0</span> <span class="op">*</span> <span class="va">frail</span>,</span>
+<span>       lost  <span class="op">=</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.08</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1.2</span> <span class="op">*</span> <span class="va">frail</span><span class="op">)</span>,</span>
+<span>  <span class="va">dat</span>, cut <span class="op">=</span> <span class="va">grid</span>, censoring_states <span class="op">=</span> <span class="st">"lost"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>to <span class="op">=</span> <span class="va">dep</span><span class="op">$</span><span class="va">to</span>, status <span class="op">=</span> <span class="va">dep</span><span class="op">$</span><span class="va">status</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
+<span><span class="co">#&gt;        status</span></span>
+<span><span class="co">#&gt; to         0    1</span></span>
+<span><span class="co">#&gt;   0        0    0</span></span>
+<span><span class="co">#&gt;   event    0 4813</span></span>
+<span><span class="co">#&gt;   lost  4356    0</span></span>
+<span><span class="co">#&gt;   &lt;NA&gt;   831    0</span></span></code></pre></div>
+<p>Frail subjects are twice as likely to have the event and three times
+as likely to disappear before it. Naming <code>lost</code> in
+<code>censoring_states</code> is what says that reaching it is not an
+event: those episodes come out with <code>status = 0</code>, like the
+administratively censored ones. <code>to</code> still names the cause,
+so the two kinds of censoring stay distinguishable – <code>lost</code>
+for the ones the process censored, <code>NA</code> for the ones that ran
+out of follow-up:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">dep</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"tstart"</span>, <span class="st">"tstop"</span>, <span class="st">"to"</span>, <span class="st">"status"</span>, <span class="st">"frail"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   id tstart    tstop    to status frail</span></span>
+<span><span class="co">#&gt; 1  1      0 6.022719  lost      0     0</span></span>
+<span><span class="co">#&gt; 2  2      0 5.667315 event      1     0</span></span>
+<span><span class="co">#&gt; 3  3      0 0.573474  lost      0     0</span></span>
+<span><span class="co">#&gt; 4  4      0 1.063589  lost      0     1</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>events <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">dep</span><span class="op">$</span><span class="va">status</span><span class="op">)</span>, administrative <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">dep</span><span class="op">$</span><span class="va">to</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;         events administrative </span></span>
+<span><span class="co">#&gt;         0.4813         0.0831</span></span></code></pre></div>
+<p>Both hazards are constant within each group, so the
+occurrence/exposure rates per group are the specification read back off
+the data:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">oe</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span>, <span class="va">cause</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">to</span> <span class="op">==</span> <span class="va">cause</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">d</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">1</span>, <span class="kw">function</span><span class="op">(</span><span class="va">k</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">e</span> <span class="op">&lt;-</span> <span class="va">dep</span><span class="op">[</span><span class="va">dep</span><span class="op">$</span><span class="va">frail</span> <span class="op">==</span> <span class="va">k</span>, <span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>frail <span class="op">=</span> <span class="va">k</span>,</span>
+<span>    event <span class="op">=</span> <span class="fu">oe</span><span class="op">(</span><span class="va">e</span>, <span class="st">"event"</span><span class="op">)</span>, event_truth <span class="op">=</span> <span class="fl">0.10</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">1.0</span> <span class="op">*</span> <span class="va">k</span><span class="op">)</span>,</span>
+<span>    lost  <span class="op">=</span> <span class="fu">oe</span><span class="op">(</span><span class="va">e</span>, <span class="st">"lost"</span><span class="op">)</span>,  lost_truth  <span class="op">=</span> <span class="fl">0.08</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">1.2</span> <span class="op">*</span> <span class="va">k</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span>digits <span class="op">=</span> <span class="fl">3</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  frail event event_truth  lost lost_truth</span></span>
+<span><span class="co">#&gt;      0 0.101       0.100 0.081      0.080</span></span>
+<span><span class="co">#&gt;      1 0.274       0.272 0.276      0.266</span></span></code></pre></div>
+<p>What makes this worth simulating is that it breaks an estimator that
+independent censoring leaves alone. The frail subjects leave early, so
+the risk set drifts towards the low-risk group and a marginal
+Kaplan-Meier curve is biased upwards. Replacing the dependent censoring
+by independent censoring of the same average strength removes the bias,
+and the event process is identical in both:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/therneau/survival" class="external-link">survival</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">indep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/add_censoring.html">add_censoring</a></span><span class="op">(</span><span class="fu"><a href="../reference/sim_pexp.html">sim_pexp</a></span><span class="op">(</span><span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.10</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1.0</span> <span class="op">*</span> <span class="va">frail</span>, <span class="va">dat</span>, cut <span class="op">=</span> <span class="va">grid</span><span class="op">)</span>,</span>
+<span>  rate <span class="op">=</span> <span class="fl">0.08</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">1.2</span> <span class="op">*</span> <span class="va">dat</span><span class="op">$</span><span class="va">frail</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">S_true</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">t</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.10</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">1.0</span> <span class="op">*</span> <span class="va">dat</span><span class="op">$</span><span class="va">frail</span><span class="op">)</span> <span class="op">*</span> <span class="va">t</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">tt</span>     <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="va">km_d</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/survfit.html" class="external-link">survfit</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">tstop</span>, <span class="va">status</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">dep</span><span class="op">)</span>, times <span class="op">=</span> <span class="va">tt</span><span class="op">)</span></span>
+<span><span class="va">km_i</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/survfit.html" class="external-link">survfit</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">tstop</span>, <span class="va">status</span><span class="op">)</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">indep</span><span class="op">)</span>, times <span class="op">=</span> <span class="va">tt</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>t <span class="op">=</span> <span class="va">tt</span>, truth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">tt</span>, <span class="va">S_true</span><span class="op">)</span>,</span>
+<span>  dependent <span class="op">=</span> <span class="va">km_d</span><span class="op">$</span><span class="va">surv</span>, se <span class="op">=</span> <span class="va">km_d</span><span class="op">$</span><span class="va">std.err</span>,</span>
+<span>  independent <span class="op">=</span> <span class="va">km_i</span><span class="op">$</span><span class="va">surv</span>, se <span class="op">=</span> <span class="va">km_i</span><span class="op">$</span><span class="va">std.err</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      t  truth dependent     se independent     se</span></span>
+<span><span class="co">#&gt; [1,] 1 0.8342    0.8362 0.0039      0.8332 0.0039</span></span>
+<span><span class="co">#&gt; [2,] 2 0.7009    0.7147 0.0049      0.7011 0.0050</span></span>
+<span><span class="co">#&gt; [3,] 4 0.5055    0.5323 0.0059      0.4996 0.0061</span></span>
+<span><span class="co">#&gt; [4,] 6 0.3741    0.4153 0.0063      0.3615 0.0065</span></span></code></pre></div>
+<p>Read it against the standard errors. Expressed as deviations from the
+truth in units of the standard error, the independent case fluctuates
+around zero, while the dependent case drifts away monotonically and
+reaches several standard errors by <code>t = 6</code>:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span>  dependent   <span class="op">=</span> <span class="op">(</span><span class="va">km_d</span><span class="op">$</span><span class="va">surv</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">tt</span>, <span class="va">S_true</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="va">km_d</span><span class="op">$</span><span class="va">std.err</span>,</span>
+<span>  independent <span class="op">=</span> <span class="op">(</span><span class="va">km_i</span><span class="op">$</span><span class="va">surv</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">tt</span>, <span class="va">S_true</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="va">km_i</span><span class="op">$</span><span class="va">std.err</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">`colnames&lt;-`</span><span class="op">(</span><span class="va">z</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"t="</span>, <span class="va">tt</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt;               t=1  t=2   t=4   t=6</span></span>
+<span><span class="co">#&gt; dependent    0.51 2.81  4.53  6.54</span></span>
+<span><span class="co">#&gt; independent -0.25 0.03 -0.98 -1.94</span></span></code></pre></div>
+<p>The bias is not a defect of Kaplan-Meier, it is the price of ignoring
+<code>frail</code>. Conditioning on it is enough to repair the estimate,
+because the censoring is dependent only through that covariate:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">km_g</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/survfit.html" class="external-link">survfit</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">tstop</span>, <span class="va">status</span><span class="op">)</span> <span class="op">~</span> <span class="va">frail</span>, data <span class="op">=</span> <span class="va">dep</span><span class="op">)</span></span>
+<span><span class="va">s</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">km_g</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">6</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>strata <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">strata</span>, t <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">time</span>, km <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">surv</span>, <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  truth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.10</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">1.0</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">1</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="va">s</span><span class="op">$</span><span class="va">time</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span>row.names <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   strata t     km  truth</span></span>
+<span><span class="co">#&gt;  frail=0 2 0.8202 0.8187</span></span>
+<span><span class="co">#&gt;  frail=0 4 0.6682 0.6703</span></span>
+<span><span class="co">#&gt;  frail=0 6 0.5443 0.5488</span></span>
+<span><span class="co">#&gt;  frail=1 2 0.5844 0.5806</span></span>
+<span><span class="co">#&gt;  frail=1 4 0.3321 0.3371</span></span>
+<span><span class="co">#&gt;  frail=1 6 0.1987 0.1957</span></span></code></pre></div>
+<p>That is the pair of comparisons a simulation study of dependent
+censoring needs: one sample where the censoring mechanism is benign, one
+where it is not, and the same event process underneath both.</p>
+</div>
+<div class="section level3">
+<h3 id="a-multi-state-process">A multi-state process<a class="anchor" aria-label="anchor" href="#a-multi-state-process"></a>
+</h3>
+<p>The construction generalises without a new idea: censoring is a
+transition like any other, competing with the transitions out of
+whichever state the subject currently occupies. Its hazard may therefore
+depend on the state as well as on covariates, which is what makes the
+multi-state case more than a relabelling.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dep_msm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sim_pexp.html">sim_pexp_msm</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"healthy"</span>, <span class="st">"ill"</span>,     <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.3</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"healthy"</span>, <span class="st">"dropout"</span>, <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.08</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">x</span><span class="op">)</span>,</span>
@@ -149,34 +326,92 @@ a state that ends the trajectory without an event:</p>
 <span>  cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span>
 <span>  censoring_states <span class="op">=</span> <span class="st">"dropout"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">dep</span><span class="op">$</span><span class="va">to</span>, <span class="va">dep</span><span class="op">$</span><span class="va">status</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;          </span></span>
-<span><span class="co">#&gt;              0    1</span></span>
-<span><span class="co">#&gt;   healthy    0    0</span></span>
-<span><span class="co">#&gt;   ill        0 2295</span></span>
-<span><span class="co">#&gt;   dropout    0 1813</span></span>
-<span><span class="co">#&gt;   dead       0  865</span></span>
-<span><span class="co">#&gt;   &lt;NA&gt;     322    0</span></span></code></pre></div>
-<p>Subjects who reach <code>dropout</code> get <code>status = 0</code>,
-like any other censored subject, but their censoring time came out of
-the process: it is three times as likely while ill, and it depends on
-<code>x</code>. That dependence is visible in the data:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">dep_msm</span><span class="op">$</span><span class="va">to</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; healthy     ill dropout    dead    &lt;NA&gt; </span></span>
+<span><span class="co">#&gt;       0    2308    1777     922     301</span></span></code></pre></div>
+<p>The censoring time now comes out of the process: it is more than
+twice as likely while ill, and it depends on <code>x</code>. That
+dependence is visible in the data:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">drop_rate</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span>, <span class="va">state</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">e</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">from</span> <span class="op">==</span> <span class="va">state</span>, <span class="op">]</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">to</span> <span class="op">==</span> <span class="st">"dropout"</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">e</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep</span>, <span class="st">"healthy"</span><span class="op">)</span>, ill <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep</span>, <span class="st">"ill"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"healthy"</span><span class="op">)</span>, ill <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"ill"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    healthy        ill </span></span>
-<span><span class="co">#&gt; 0.08710871 0.19410835</span></span></code></pre></div>
-<p>The two rates are the covariate-averaged versions of
-<code>0.08 * exp(0.5 * x)</code> and <code>0.20 * exp(0.5 * x)</code>,
-i.e. about <code>exp(0.125)</code> times the baseline for standard
-normal <code>x</code>.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fl">0.08</span>, ill <span class="op">=</span> <span class="fl">0.20</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">0.5</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt;    healthy        ill </span></span>
-<span><span class="co">#&gt; 0.09065188 0.22662969</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.08322408 0.19449570</span></span></code></pre></div>
+<p>What those rates are is worth being careful about. An
+occurrence/exposure rate weights each subject by the time it
+contributes, so it estimates the <em>exposure-weighted</em> mean of
+<code>exp(0.5 * x)</code>, not the mean over subjects. Under dependent
+censoring the two differ, and in a direction the mechanism dictates: the
+subjects with the largest <code>x</code> drop out first, so they
+contribute least exposure and the observed rate sits below the average
+over subjects.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ew</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span>, <span class="va">state</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">e</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">from</span> <span class="op">==</span> <span class="va">state</span>, <span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">0.5</span> <span class="op">*</span> <span class="va">e</span><span class="op">$</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">e</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">e</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span>  `exposure-weighted` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fl">0.08</span>, ill <span class="op">=</span> <span class="fl">0.20</span><span class="op">)</span> <span class="op">*</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu">ew</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"healthy"</span><span class="op">)</span>, <span class="fu">ew</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"ill"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  `averaged over subjects` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fl">0.08</span>, ill <span class="op">=</span> <span class="fl">0.20</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">0.5</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                           healthy       ill</span></span>
+<span><span class="co">#&gt; exposure-weighted      0.08675304 0.1978212</span></span>
+<span><span class="co">#&gt; averaged over subjects 0.09065188 0.2266297</span></span></code></pre></div>
+<p>The exposure-weighted column is the one the observed rates follow, to
+within a few percent, while the average over subjects overstates the
+<code>ill</code> rate by roughly 15%. That gap is the same selection
+that bent the Kaplan-Meier estimate in the single-event case, showing up
+here in a descriptive statistic.</p>
+<p><code>censoring_states</code> is what distinguishes
+<code>dropout</code> from an ordinary absorbing state. Both end the
+trajectory, but only the censoring state ends it without an event, and
+<code>dead</code> – a terminal state that was not declared as censoring
+– keeps <code>status = 1</code>:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>to <span class="op">=</span> <span class="va">dep_msm</span><span class="op">$</span><span class="va">to</span>, status <span class="op">=</span> <span class="va">dep_msm</span><span class="op">$</span><span class="va">status</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
+<span><span class="co">#&gt;          status</span></span>
+<span><span class="co">#&gt; to           0    1</span></span>
+<span><span class="co">#&gt;   healthy    0    0</span></span>
+<span><span class="co">#&gt;   ill        0 2308</span></span>
+<span><span class="co">#&gt;   dropout 1777    0</span></span>
+<span><span class="co">#&gt;   dead       0  922</span></span>
+<span><span class="co">#&gt;   &lt;NA&gt;     301    0</span></span></code></pre></div>
+<p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> puts the pieces together – what was realised,
+where the censoring came from, and what each hazard depends on:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">dep_msm</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Simulated event histories: 3000 subjects, 5308 episodes</span></span>
+<span><span class="co">#&gt; States: healthy, ill, dropout, dead</span></span>
+<span><span class="co">#&gt; Time grid: [0, 10] in 100 intervals</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Realised transitions</span></span>
+<span><span class="co">#&gt;   healthy-&gt;ill                   2308</span></span>
+<span><span class="co">#&gt;   healthy-&gt;dropout                641   (censoring)</span></span>
+<span><span class="co">#&gt;   ill-&gt;dead                       922</span></span>
+<span><span class="co">#&gt;   ill-&gt;dropout                   1136   (censoring)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Outcomes</span></span>
+<span><span class="co">#&gt;   events                            3230</span></span>
+<span><span class="co">#&gt;   censored at the end of the grid    301</span></span>
+<span><span class="co">#&gt;   censored into 'dropout'           1777</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Event transitions are Markov.</span></span>
+<span><span class="co">#&gt; What each hazard depends on:</span></span>
+<span><span class="co">#&gt;   healthy-&gt;ill                 nothing</span></span>
+<span><span class="co">#&gt;   healthy-&gt;dropout             covariates  covariates: x</span></span>
+<span><span class="co">#&gt;   ill-&gt;dead                    nothing</span></span>
+<span><span class="co">#&gt;   ill-&gt;dropout                 covariates  covariates: x</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Read as what the hazards were written in terms of, not as a claim</span></span>
+<span><span class="co">#&gt; about informativeness: this simulator draws each trajectory from its own</span></span>
+<span><span class="co">#&gt; covariates and history, so it cannot make censoring depend on the</span></span>
+<span><span class="co">#&gt; unobserved residual lifetime, and it cannot produce type II censoring,</span></span>
+<span><span class="co">#&gt; which needs a stopping rule across subjects.</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="which-one-to-use">Which one to use<a class="anchor" aria-label="anchor" href="#which-one-to-use"></a>
@@ -189,8 +424,8 @@ nothing else to do.</li>
 <strong>independent random</strong> –
 <code><a href="../reference/add_censoring.html">add_censoring()</a></code>.</li>
 <li>
-<strong>depends on covariates or state</strong> – a transition into
-a <code>censoring_states</code> state.</li>
+<strong>depends on covariates or state</strong> – a further cause or
+transition, named in <code>censoring_states</code>.</li>
 </ul>
 <p>Only the third kind changes what a correct estimator must do, which
 is exactly why it should not be faked by the first two.</p>

@@ -18,7 +18,8 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/simpexp.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/hazards.html">Specifying hazards</a></li>
+    <li><a class="dropdown-item" href="../articles/time-scales.html">Time scales - Markov, semi-Markov, non-Markov</a></li>
     <li><a class="dropdown-item" href="../articles/censoring.html">Censoring</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation against other simulators</a></li>
   </ul></li>
@@ -43,7 +44,16 @@
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="simpexp-0009000">simpexp 0.0.0.9000<a class="anchor" aria-label="anchor" href="#simpexp-0009000"></a></h2>
 <ul><li>First version. <code><a href="../reference/sim_pexp.html">sim_pexp()</a></code>, <code><a href="../reference/sim_pexp.html">sim_pexp_cr()</a></code> and <code><a href="../reference/sim_pexp.html">sim_pexp_msm()</a></code> simulate single-event, competing-risks and multi-state histories from hazards that are piecewise constant on a time grid, <code><a href="../reference/add_censoring.html">add_censoring()</a></code> adds censoring on top.</li>
 <li>The hazard of each transition is given as a formula and may use the time scales and history features the simulator maintains, so Markov, semi-Markov and history-dependent processes are all expressed the same way. The index of the current interval is available as <code>interval</code>, so a hazard given as one rate per interval needs no closed form.</li>
-<li>Four vignettes: getting started, time scales, censoring, and a validation study against <code>msm</code>, <code>simsurv</code> and <code>gems</code>.</li>
+<li>Five vignettes: getting started, specifying hazards, time scales, censoring, and a validation study against <code>msm</code>, <code>simsurv</code> and <code>gems</code>.</li>
+<li>An episode that enters a state named in <code>censoring_states</code> now gets <code>status = 0</code>, as documented; it used to get <code>status = 1</code>, which made every downstream use of <code>status</code> as an event indicator count censoring as an event and inflate estimated hazards. <code>to</code> is unchanged and still names the state, so several censoring states remain distinguishable and <code>to = NA</code> still means that follow-up ran out. <code>status == 0</code> therefore no longer implies that <code>to</code> is missing.</li>
+<li>The returned object carries the specification it was simulated from in the attribute <code>"simpexp"</code>: the transitions with their formulas, the time grid, the origin, the terminal and censoring states, <code>max_transitions</code>, <code>keep_history</code>, the per-subject input data, and what <code><a href="../reference/add_censoring.html">add_censoring()</a></code> used. Row subsetting and <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code> keep it; selecting columns drops it.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> methods for the result. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> is compact at any size; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> reports the realised transitions, the events and censoring by source, and – read off the formulas with <code><a href="https://rdrr.io/r/base/allnames.html" class="external-link">all.vars()</a></code> – whether the process is Markov, semi-Markov or non-Markov and what each hazard depends on (nothing, time, covariates, or the subject’s own history).</li>
+<li>Passing a simulated object back to <code><a href="../reference/sim_pexp.html">sim_pexp()</a></code>, <code><a href="../reference/sim_pexp.html">sim_pexp_cr()</a></code> or <code><a href="../reference/sim_pexp.html">sim_pexp_msm()</a></code> draws a new realisation from the stored specification, with the same subjects or with new ones via <code>data</code>; any other argument written in the call replaces the stored one. <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> is the same operation under the standard generic, with <code>nsim</code> and <code>seed</code>.</li>
+<li>
+<code><a href="../reference/sim_pexp.html">sim_pexp_cr()</a></code> gains <code>censoring_states</code>, so a competing cause can stand for loss to follow-up. <code><a href="../reference/sim_pexp.html">sim_pexp()</a></code> has no such argument: one formula is one target state, leaving nothing for a censoring state to compete with.</li>
+<li>
+<code>terminal_states</code> and <code>censoring_states</code> are checked against the states the transitions mention. A misspelled name used to match no state and leave the argument without effect, which is the failure mode the <code>status</code> fix above removes, in a quieter form.</li>
 </ul></div>
   </main></div>
 

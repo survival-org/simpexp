@@ -3,12 +3,24 @@
 Simulate single-event, competing-risks and multi-state event histories
 from hazards that are **piecewise constant on a time grid**.
 
+The reason to simulate this way is **time-dependency**: effects that
+change over follow-up rather than staying proportional, and event
+histories that remember what happened earlier instead of being Markov.
+What makes that natural here is a **flexible formula interface** for the
+data-generating process, together with the fact that on the interval
+grid the hazards live on, time is just another covariate in the data. A
+non-proportional effect is therefore written as an interaction of time
+with a covariate, in the same formula and alongside every other term –
+there is no special-purpose argument for it and no separate machinery
+behind it. The articles climb towards that one step at a time, adding a
+single kind of complexity at each step.
+
 Each transition is specified by a formula for its log-hazard. Because
 the hazards are piecewise constant by construction, waiting times are
 drawn by inverting the cumulative hazard in closed form, and the
 realised transition is drawn with probabilities proportional to the
 transition-specific hazards inside the interval in which the event
-falls. No quadrature, no interpolated inverse, no rejection sampling —
+falls. No quadrature, no interpolated inverse, no rejection sampling –
 the grid is part of the model, not a tuning parameter.
 
 ``` r
@@ -17,38 +29,141 @@ the grid is part of the model, not a tuning parameter.
 pak::pak("survival-org/simpexp")
 ```
 
-## Three interfaces, one engine
+## One step at a time
+
+Everything below is one formula for a log-hazard, evaluated on the grid.
+Each example adds exactly one idea to the one before it, so the way up
+from a single event to a multi-state process is a sequence of small
+edits to a formula – not a sequence of different interfaces.
 
 ``` r
 
 library(simpexp)
-df  <- data.frame(x = rnorm(500))
+
+df  <- data.frame(x = rnorm(500), trt = rbinom(500, 1, 0.5))
 cut <- seq(0, 10, by = 0.1)
+```
 
-# single event, hazard rising over time
-sim_pexp(~ log(0.1) + 0.05 * t + 0.3 * x, df, cut)
+### 1. Time to a single event
 
-# competing risks: one formula per cause
-sim_pexp_cr(list(relapse = ~ log(0.1) + 0.3 * x, death = ~ log(0.05)), df, cut)
+A constant baseline, a linear covariate effect, a hazard rising over
+time.
 
-# multi state, here illness-death with recovery
-sim_pexp_msm(
+``` r
+
+sim <- sim_pexp(~ log(0.1) + 0.05 * t + 0.7 * trt - 0.3 * x, df, cut = cut)
+head(sim, 3)
+#> # A sim_df: 3 × 10
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
+#>   id episode from to tstart    tstop status transition           x trt
+#> 1  1       1    0  1      0 5.069200      1       0->1 -1.74356290   0
+#> 2  2       1    0  1      0 1.503952      1       0->1  0.01410579   0
+#> 3  3       1    0  1      0 2.160038      1       0->1 -2.21181698   0
+```
+
+### 2. Non-linear covariate effects
+
+The formula is ordinary R, so a non-linear effect is written as a
+non-linear function. Nothing about the simulation changes.
+
+``` r
+
+sim_pexp(~ log(0.1) + 0.8 * sin(x) - 0.2 * x^2, df, cut = cut) |>
+  (\(d) mean(d$status))()
+#> [1] 0.556
+```
+
+### 3. Time-varying effects and stratification
+
+An effect that changes over time is an interaction with `t`; a
+stratified baseline is a lookup by group and interval index.
+
+``` r
+
+# the treatment effect wears off
+sim_pexp(~ log(0.1) + (0.9 - 0.15 * t) * trt, df, cut = cut) |> head(2)
+#> # A sim_df: 2 × 10
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
+#>   id episode from   to tstart     tstop status transition           x trt
+#> 1  1       1    0    1      0  2.537641      1       0->1 -1.74356290   0
+#> 2  2       1    0 <NA>      0 10.000000      0       <NA>  0.01410579   0
+
+# one baseline per stratum, given as rates rather than a closed form
+rates <- rbind(a = c(0.05, 0.10, 0.18, 0.10, 0.05),
+               b = c(0.20, 0.15, 0.10, 0.15, 0.20))
+strata <- data.frame(grp = factor(sample(c("a", "b"), 500, TRUE)))
+sim_pexp(~ log(rates[cbind(grp, interval)]), strata,
+         cut = c(0, 1, 2, 4, 7, 10)) |> head(2)
+#> # A sim_df: 2 × 9
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 5 intervals
+#>   id episode from   to tstart      tstop status transition grp
+#> 1  1       1    0    1      0  0.7232588      1       0->1   b
+#> 2  2       1    0 <NA>      0 10.0000000      0       <NA>   a
+```
+
+### 4. Time-dependent covariates
+
+A covariate that changes over follow-up is read inside the formula, by
+subject and interval. The hazard is evaluated once per interval, which
+is exactly where such a covariate is constant.
+
+``` r
+
+dose <- matrix(rnorm(500 * 100), nrow = 500)   # one value per subject and interval
+sim_pexp(~ log(0.1) + 0.6 * dose[cbind(id, interval)],
+         transform(df, id = seq_len(nrow(df))), cut = cut) |> head(2)
+#> # A sim_df: 2 × 10
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
+#>   id episode from   to tstart     tstop status transition           x trt
+#> 1  1       1    0    1      0  1.459767      1       0->1 -1.74356290   0
+#> 2  2       1    0 <NA>      0 10.000000      0       <NA>  0.01410579   0
+```
+
+### 5. Competing risks
+
+One formula per cause; the names become the cause labels.
+
+``` r
+
+cr <- sim_pexp_cr(list(relapse = ~ log(0.1) + 0.5 * trt,
+                       death   = ~ log(0.03) - 0.2 * x), df, cut = cut)
+table(cr$to, useNA = "ifany")
+#> 
+#>       0 relapse   death    <NA> 
+#>       0     339      55     106
+```
+
+### 6. Multi-state processes
+
+A transition is the triple (origin, target, log-hazard). States may
+recur, and a hazard may look back at the history of the process.
+
+``` r
+
+msm_sim <- sim_pexp_msm(
   list(
     transition("healthy", "ill",     ~ log(0.4) + 0.3 * x),
     transition("healthy", "dead",    ~ log(0.02)),
     transition("ill",     "healthy", ~ log(0.8) - 0.25 * t_sojourn),
     transition("ill",     "dead",    ~ log(0.05) + 0.15 * t_sojourn)
   ),
-  df, cut)
+  df, cut = cut)
+table(msm_sim$transition, useNA = "ifany")
+#> 
+#>  healthy->ill healthy->dead  ill->healthy     ill->dead          <NA> 
+#>          1047            58           821            87           355
 ```
 
-All three return the same long format, one row per episode:
+## One output format
+
+All three interfaces return the same long format, one row per episode:
 
 | id  | episode | from | to  | tstart | tstop | status | transition | …   |
 |-----|---------|------|-----|--------|-------|--------|------------|-----|
 
-`status = 0` marks an episode that ended without a transition, with `to`
-missing.
+`status = 0` marks an episode that ended without an event. Either
+follow-up ran out, and then `to` is missing, or the process entered a
+state declared as censoring, and then `to` names it.
 
 ## Markov, semi-Markov, non-Markov
 
@@ -82,21 +197,29 @@ administratively. Anything earlier is added afterwards:
 
 ``` r
 
-sim <- sim_pexp(~ log(0.2) + 0.3 * x, df, cut)
-add_censoring(sim, rate = 0.1)              # exponential censoring times
-add_censoring(sim, times = runif(500, 2, 10))  # given times, e.g. staggered entry
+add_censoring(sim, rate = 0.1) |> (\(d) mean(d$status))()
+#> [1] 0.588
+add_censoring(sim, times = runif(500, 2, 10)) |> (\(d) mean(d$status))()
+#> [1] 0.626
 ```
 
 Censoring that depends on covariates or on the state of the process is
-better expressed as part of the process itself — a transition into a
-censoring state, competing with the others:
+better expressed as part of the process itself – a cause, or a
+transition, competing with the others. For a single event that is one
+extra formula:
 
 ``` r
 
-sim_pexp_msm(
-  list(transition("0", "event", ~ log(0.3)),
-       transition("0", "lost",  ~ log(0.1) + 0.5 * x)),
-  df, cut, censoring_states = "lost")
+dep <- sim_pexp_cr(list(event = ~ log(0.15) + 0.8 * x,
+                        lost  = ~ log(0.10) + 0.9 * x),
+                   df, cut = cut, censoring_states = "lost")
+table(to = dep$to, status = dep$status, useNA = "ifany")
+#>        status
+#> to        0   1
+#>   0       0   0
+#>   event   0 264
+#>   lost  161   0
+#>   <NA>   75   0
 ```
 
 ## Validation
@@ -120,8 +243,8 @@ one exists:
 ## Fitting back what was simulated
 
 The hazards are specified under the same convention under which
-piecewise exponential additive models are fitted — constant on
-`(tstart, tend]`, evaluated at `tend` — so a model fitted to the
+piecewise exponential additive models are fitted – constant on
+`(tstart, tend]`, evaluated at `tend` – so a model fitted to the
 simulated data estimates the quantity that was specified.
 `tests/testthat/test-roundtrip.R` does exactly that: expand the episodes
 into intervals, fit a Poisson model with log exposure as offset, and
@@ -131,9 +254,17 @@ recover the coefficients.
 
 - [Getting
   started](https://survival-org.github.io/simpexp/articles/simpexp.html)
+  – the six steps above, at length.
+- [Specifying
+  hazards](https://survival-org.github.io/simpexp/articles/hazards.html)
+  – non-linear effects, time-varying effects, stratification and
+  time-dependent covariates, each fitted back.
 - [Time scales: Markov, semi-Markov,
   non-Markov](https://survival-org.github.io/simpexp/articles/time-scales.html)
+  – what a multi-state hazard may look back at.
 - [Censoring](https://survival-org.github.io/simpexp/articles/censoring.html)
+  – administrative, random and dependent censoring, for a single event
+  and for a multi-state process.
 - [Validation against other
   simulators](https://survival-org.github.io/simpexp/articles/validation.html)
 - [Function
@@ -176,6 +307,18 @@ variables a hazard formula may depend on.
 - [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
   : Censor simulated event histories
 
+## Inspect and simulate again
+
+The returned object carries the specification it was simulated from, so
+it can describe itself and be simulated from again.
+
+- [`print(`*`<sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/sim_df.md)
+  [`summary(`*`<sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/sim_df.md)
+  [`print(`*`<summary.sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/sim_df.md)
+  : Simulated event histories
+- [`simulate(`*`<sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/simulate.sim_df.md)
+  : Simulate from a fitted specification
+
 ## Package
 
 - [`simpexp`](https://survival-org.github.io/simpexp/reference/simpexp-package.md)
@@ -186,6 +329,12 @@ variables a hazard formula may depend on.
 
 ### Articles
 
+In reading order: a single event first, then the shapes a hazard can
+take, then the extra time scales that recurrent states bring, then
+censoring, then the comparisons against other simulators.
+
+- [Specifying
+  hazards](https://survival-org.github.io/simpexp/articles/hazards.md):
 - [Time scales: Markov, semi-Markov,
   non-Markov](https://survival-org.github.io/simpexp/articles/time-scales.md):
 - [Censoring](https://survival-org.github.io/simpexp/articles/censoring.md):

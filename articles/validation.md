@@ -5,6 +5,11 @@
 library(simpexp)
 ```
 
+``` r
+
+library(survival)
+```
+
 A simulator is only useful if one can trust what it produces. This
 vignette checks **simpexp** in the strongest form available: the same
 data-generating process is implemented in **simpexp** and in another,
@@ -16,6 +21,10 @@ Where a closed form exists it is the reference, not the other simulator.
 Two simulators agreeing with each other is weaker evidence than both
 agreeing with an exact calculation.
 
+The sections follow the ladder of
+[`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md):
+a single event first, then competing risks, then multi-state processes.
+
 ## 1. Single event: `msm::rpexp`
 
 [`msm::rpexp()`](https://chjackson.github.io/msm/reference/pexp.html)
@@ -26,7 +35,7 @@ covariates it has to be called once per subject.
 
 ``` r
 
-library(msm); library(survival)
+library(msm)
 
 cut   <- c(0, 1, 2, 3, 4, 6, 8, 10)
 lrate <- c(-2.2, -1.8, -1.5, -1.9, -2.4, -2.0, -1.7)   # log baseline per interval

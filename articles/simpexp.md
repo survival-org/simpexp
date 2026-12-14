@@ -21,11 +21,27 @@ represented faithfully – and the same grid is the one on which piecewise
 exponential additive models are fitted, which is what makes simulation
 and estimation speak about the same quantities.
 
-## Three interfaces, one engine
+## One step at a time
 
 Everything is specified by a one-sided formula for the **log**-hazard.
+This article starts with the simplest case there is – one event, one
+episode per subject – and adds one idea at a time:
 
-### A single event
+1.  time to a single event,
+2.  non-linear covariate effects,
+3.  time-varying effects and stratification,
+4.  time-dependent covariates,
+5.  competing risks,
+6.  multi-state processes.
+
+The first four are four hazards for the same, single event, and the step
+from one to the next is a change to the formula and nothing else; they
+are worked through in
+[`vignette("hazards")`](https://survival-org.github.io/simpexp/articles/hazards.md).
+The last two add further transitions, and with them the only genuinely
+new arguments in the package.
+
+## 1. Time to a single event
 
 ``` r
 
@@ -34,6 +50,8 @@ cut <- seq(0, 10, by = 0.1)
 
 sim <- sim_pexp(~ log(0.1) + 0.05 * t + 0.7 * trt - 0.3 * x, df, cut = cut)
 head(sim)
+#> # A sim_df: 6 × 10
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from   to tstart      tstop status transition           x trt
 #> 1  1       1    0 <NA>      0 10.0000000      0       <NA> -0.91804941   1
 #> 2  2       1    0    1      0  0.1656644      1       0->1  0.73987621   1
@@ -45,9 +63,13 @@ head(sim)
 
 The output is always in the same long format: one row per episode, with
 `tstart`, `tstop`, `from`, `to`, `status` and the covariates of the
-input data. `status = 0` marks an episode that ended without a
-transition, and then `to` is `NA`. For a single event that is all there
-is to it – one episode per subject.
+input data. `status = 0` marks an episode that ended without an event,
+and then `to` is `NA`: follow-up ran out. A state or cause declared as
+censoring also ends an episode with `status = 0`, but keeps its name in
+`to`;
+[`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
+is about that. For a single event that is all there is to it – one
+episode per subject.
 
 ``` r
 
@@ -55,21 +77,87 @@ mean(sim$status)
 #> [1] 0.806
 ```
 
-A hazard given as one value per interval needs no closed form at all;
-the variable `interval` is the index of the current interval of `cut`:
+Here the baseline rises smoothly through `0.05 * t`. A hazard given as
+one value per interval needs no closed form at all; the variable
+`interval` is the index of the current interval of `cut`:
 
 ``` r
 
 rates <- c(0.05, 0.2, 0.35, 0.2, 0.1)
 sim_pexp(~ log(rates[interval]) + 0.5 * trt, df, cut = c(0, 1, 2, 4, 7, 10)) |>
   head(3)
+#> # A sim_df: 3 × 10
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 5 intervals
 #>   id episode from to tstart    tstop status transition          x trt
 #> 1  1       1    0  1      0 1.296862      1       0->1 -0.9180494   1
 #> 2  2       1    0  1      0 2.556285      1       0->1  0.7398762   1
 #> 3  3       1    0  1      0 3.170560      1       0->1  0.8723600   0
 ```
 
-### Competing risks
+## 2. Non-linear covariate effects
+
+The right-hand side is ordinary R code, evaluated on the
+interval-expanded data. A non-linear effect is therefore written as a
+non-linear function, and nothing about the simulation changes:
+
+``` r
+
+sim_pexp(~ log(0.1) + 0.8 * sin(x) - 0.2 * x^2, df, cut = cut) |>
+  (\(d) mean(d$status))()
+#> [1] 0.566
+```
+
+## 3. Time-varying effects and stratification
+
+An effect that changes over follow-up is an interaction with a time
+scale, and a stratified baseline is a lookup by group and interval
+index:
+
+``` r
+
+# a treatment effect that wears off
+sim_pexp(~ log(0.1) + (0.9 - 0.15 * t) * trt, df, cut = cut) |>
+  (\(d) mean(d$status))()
+#> [1] 0.648
+
+# one baseline per stratum, with no form imposed across strata
+strata_rates <- rbind(a = c(0.05, 0.10, 0.18, 0.10, 0.05),
+                      b = c(0.20, 0.15, 0.10, 0.15, 0.20))
+dfs <- data.frame(grp = factor(sample(c("a", "b"), 500, TRUE)))
+sim_pexp(~ log(strata_rates[cbind(grp, interval)]), dfs,
+  cut = c(0, 1, 2, 4, 7, 10)) |> head(3)
+#> # A sim_df: 3 × 9
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 5 intervals
+#>   id episode from   to tstart      tstop status transition grp
+#> 1  1       1    0 <NA>      0 10.0000000      0       <NA>   b
+#> 2  2       1    0    1      0  0.6349139      1       0->1   b
+#> 3  3       1    0    1      0  0.6781275      1       0->1   b
+```
+
+## 4. Time-dependent covariates
+
+A covariate that changes value during follow-up is read inside the
+formula, by subject and interval. The hazard is evaluated once per
+interval, which is exactly where a covariate on the same grid is
+constant:
+
+``` r
+
+z <- matrix(rnorm(500 * 100), nrow = 500)   # one value per subject and interval
+sim_pexp(~ log(0.1) + 0.6 * z[cbind(id, interval)],
+  transform(df, id = seq_len(nrow(df))), cut = cut) |> head(3)
+#> # A sim_df: 3 × 10
+#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
+#>   id episode from   to tstart      tstop status transition          x trt
+#> 1  1       1    0    1      0  4.1410691      1       0->1 -0.9180494   1
+#> 2  2       1    0    1      0  0.5119496      1       0->1  0.7398762   1
+#> 3  3       1    0 <NA>      0 10.0000000      0       <NA>  0.8723600   0
+```
+
+[`vignette("hazards")`](https://survival-org.github.io/simpexp/articles/hazards.md)
+takes steps 2 to 4 at length and fits each of them back.
+
+## 5. Competing risks
 
 One formula per cause; the names become the cause labels.
 
@@ -82,13 +170,18 @@ cr <- sim_pexp_cr(
 table(cr$to, useNA = "ifany")
 #> 
 #>       0 relapse   death    <NA> 
-#>       0     323      71     106
+#>       0     306      85     109
 ```
 
 `to` is `NA` exactly for the administratively censored subjects, which
-is `status == 0`.
+is `status == 0`. A cause that stands for loss to follow-up rather than
+for an event is named in `censoring_states`, and then it too ends the
+episode with `status = 0` while `to` still names it. Everything from
+steps 2 to 4 applies to each cause separately: a cause may have a
+non-linear effect, a time-varying one, or a stratified baseline,
+independently of the others.
 
-### Multi-state processes
+## 6. Multi-state processes
 
 A transition is the triple (origin, target, log-hazard). States may
 recur: the engine keeps drawing until every subject has reached a
@@ -106,15 +199,15 @@ msm_sim <- sim_pexp_msm(
   df, cut = cut)
 
 head(msm_sim, 8)
-#>   id episode    from      to   tstart     tstop status   transition          x
-#> 1  1       1 healthy     ill 0.000000  1.386584      1 healthy->ill -0.9180494
-#> 2  1       2     ill healthy 1.386584  1.947929      1 ill->healthy -0.9180494
-#> 3  1       3 healthy     ill 1.947929  3.464626      1 healthy->ill -0.9180494
-#> 4  1       4     ill healthy 3.464626  4.577484      1 ill->healthy -0.9180494
-#> 5  1       5 healthy    <NA> 4.577484 10.000000      0         <NA> -0.9180494
-#> 6  2       1 healthy     ill 0.000000  4.165867      1 healthy->ill  0.7398762
-#> 7  2       2     ill healthy 4.165867  5.460125      1 ill->healthy  0.7398762
-#> 8  2       3 healthy     ill 5.460125  5.856368      1 healthy->ill  0.7398762
+#> # A sim_df: 8 × 10
+#> # states: healthy, ill, dead  |  transitions: 4  |  grid: [0, 10], 100 intervals
+#>   id episode    from      to   tstart    tstop status   transition          x
+#> 1  1       1 healthy     ill 0.000000 3.876428      1 healthy->ill -0.9180494
+#> 2  1       2     ill healthy 3.876428 4.247255      1 ill->healthy -0.9180494
+#> 3  1       3 healthy     ill 4.247255 4.308378      1 healthy->ill -0.9180494
+#> 4  1       4     ill healthy 4.308378 4.846710      1 ill->healthy -0.9180494
+#> 5  1       5 healthy     ill 4.846710 5.849701      1 healthy->ill -0.9180494
+#> 6  1       6     ill    dead 5.849701 6.400372      1    ill->dead -0.9180494
 #>   trt
 #> 1   1
 #> 2   1
@@ -122,12 +215,11 @@ head(msm_sim, 8)
 #> 4   1
 #> 5   1
 #> 6   1
-#> 7   1
-#> 8   1
+#> # 2 more episodes
 table(msm_sim$transition, useNA = "ifany")
 #> 
 #>  healthy->ill healthy->dead  ill->healthy     ill->dead          <NA> 
-#>          1219            67          1028            78           355
+#>          1233            51          1034            75           374
 ```
 
 States that have no outgoing transition are terminal by default (`dead`
@@ -138,9 +230,16 @@ here); `terminal_states` overrides that.
 # how often subjects pass through `ill`
 table(table(msm_sim$id[msm_sim$to == "ill" & !is.na(msm_sim$to)]))
 #> 
-#>   1   2   3   4   5   6 
-#> 101 138 115  68  33  10
+#>   1   2   3   4   5   6   7 
+#> 109 134 109  64  33  11   6
 ```
+
+Once a state can be left and re-entered, a new question appears that
+steps 1 to 5 never raised: what the hazard of a transition is allowed to
+look back at. Using `t` makes the process Markov, `t_sojourn` makes it
+semi-Markov, and the history features make it non-Markov –
+[`vignette("time-scales")`](https://survival-org.github.io/simpexp/articles/time-scales.md)
+is about that choice.
 
 ## Starting elsewhere, starting later
 
@@ -164,16 +263,16 @@ sim_pexp_msm(
     transition("ill",     "dead", ~ log(0.2))),
   staggered, cut = seq(0, 10, by = 0.5)) |>
   subset(select = c(id, episode, from, to, tstart, tstop, status))
-#>   id episode    from   to     tstart      tstop status
-#> 1  1       1 healthy  ill 0.00000000 0.45591307      1
-#> 2  1       2     ill dead 0.45591307 0.85770620      1
-#> 3  2       1 healthy  ill 0.00000000 0.05610374      1
-#> 4  2       2     ill dead 0.05610374 5.90193646      1
-#> 5  3       1     ill dead 1.37000000 6.22890148      1
-#> 6  4       1     ill dead 2.50000000 4.08344092      1
-#> 7  5       1     ill dead 4.00000000 5.14905646      1
-#> 8  6       1 healthy  ill 0.00000000 0.79673510      1
-#> 9  6       2     ill dead 0.79673510 1.45679491      1
+#>   id episode    from   to    tstart      tstop status
+#> 1  1       1 healthy  ill 0.0000000  0.9377647      1
+#> 2  1       2     ill dead 0.9377647  6.1209664      1
+#> 3  2       1 healthy  ill 0.0000000  7.4959438      1
+#> 4  2       2     ill <NA> 7.4959438 10.0000000      0
+#> 5  3       1     ill <NA> 1.3700000 10.0000000      0
+#> 6  4       1     ill dead 2.5000000  7.0708690      1
+#> 7  5       1     ill dead 4.0000000  4.9538144      1
+#> 8  6       1 healthy  ill 0.0000000  1.2008717      1
+#> 9  6       2     ill dead 1.2008717  5.1647041      1
 ```
 
 ## Fitting what was simulated
@@ -206,9 +305,9 @@ ped <- expand(sim, seq(0, 10, by = 0.5))
 fit <- glm(event ~ trt + x, offset = offset, family = poisson(), data = ped)
 cbind(truth = truth, estimate = coef(fit), confint.default(fit))
 #>               truth   estimate      2.5 %     97.5 %
-#> intercept -1.609438 -1.6229434 -1.6779484 -1.5679383
-#> trt        0.700000  0.6806815  0.6052453  0.7561178
-#> x         -0.300000 -0.2903343 -0.3291241 -0.2515444
+#> intercept -1.609438 -1.5771279 -1.6322772 -1.5219786
+#> trt        0.700000  0.6558184  0.5809045  0.7307323
+#> x         -0.300000 -0.2675829 -0.3057959 -0.2293699
 ```
 
 A constant baseline hazard was simulated, so no baseline term is needed
@@ -216,13 +315,98 @@ here. With a time-varying baseline, `j` (or a smooth function of
 interval midpoints) goes into the model – that is precisely a piecewise
 exponential additive model.
 
+## What the object knows about itself
+
+The returned object carries the specification it was simulated from, so
+it can describe itself. [`print()`](https://rdrr.io/r/base/print.html)
+keeps that short, and stays short for a simulation of any size:
+
+``` r
+
+msm_sim
+#> # A sim_df: 2767 × 10
+#> # states: healthy, ill, dead  |  transitions: 4  |  grid: [0, 10], 100 intervals
+#>   id episode    from      to   tstart    tstop status   transition          x
+#> 1  1       1 healthy     ill 0.000000 3.876428      1 healthy->ill -0.9180494
+#> 2  1       2     ill healthy 3.876428 4.247255      1 ill->healthy -0.9180494
+#> 3  1       3 healthy     ill 4.247255 4.308378      1 healthy->ill -0.9180494
+#> 4  1       4     ill healthy 4.308378 4.846710      1 ill->healthy -0.9180494
+#> 5  1       5 healthy     ill 4.846710 5.849701      1 healthy->ill -0.9180494
+#> 6  1       6     ill    dead 5.849701 6.400372      1    ill->dead -0.9180494
+#>   trt
+#> 1   1
+#> 2   1
+#> 3   1
+#> 4   1
+#> 5   1
+#> 6   1
+#> # 2761 more episodes
+```
+
+[`summary()`](https://rdrr.io/r/base/summary.html) is the longer report:
+what was realised, how the episodes ended, and – read off the formulas –
+which clock the process runs on and what each hazard depends on.
+
+``` r
+
+summary(msm_sim)
+#> Simulated event histories: 500 subjects, 2767 episodes
+#> States: healthy, ill, dead
+#> Time grid: [0, 10] in 100 intervals
+#> 
+#> Realised transitions
+#>   healthy->ill                   1233
+#>   healthy->dead                    51
+#>   ill->healthy                   1034
+#>   ill->dead                        75
+#> 
+#> Outcomes
+#>   events                            2393
+#>   censored at the end of the grid    374
+#> 
+#> Event transitions are semi-Markov.
+#> What each hazard depends on:
+#>   healthy->ill                 covariates  covariates: x
+#>   healthy->dead                nothing
+#>   ill->healthy                 nothing
+#>   ill->dead                    time        time: t_sojourn
+#> 
+#> Read as what the hazards were written in terms of, not as a claim
+#> about informativeness: this simulator draws each trajectory from its own
+#> covariates and history, so it cannot make censoring depend on the
+#> unobserved residual lifetime, and it cannot produce type II censoring,
+#> which needs a stopping rule across subjects.
+```
+
+Because the specification is there, the object is also the scenario.
+Handing it back draws a new realisation from the same data-generating
+process, with the same subjects or with new ones:
+
+``` r
+
+set.seed(1)
+mean(sim_pexp(sim)$status)
+#> [1] 0.903
+mean(sim_pexp(sim, data = data.frame(x = rnorm(2000), trt = 1))$status)
+#> [1] 0.971
+```
+
+Anything written in the call replaces the stored value, so a scenario
+can be varied without being rebuilt – `sim_pexp(sim, cut = finer_grid)`.
+`simulate(sim, nsim = 10, seed = 1)` is the same operation under the
+standard generic, which is the convenient form for a simulation study.
+
 ## Where to go next
 
+- [`vignette("hazards")`](https://survival-org.github.io/simpexp/articles/hazards.md)
+  – non-linear effects, time-varying effects, stratification and
+  time-dependent covariates for a single event, each fitted back.
 - [`vignette("time-scales")`](https://survival-org.github.io/simpexp/articles/time-scales.md)
   – which time scale a hazard may depend on, and how that decides
-  whether the process is Markov, semi-Markov or non-Markov.
+  whether a multi-state process is Markov, semi-Markov or non-Markov.
 - [`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
-  – administrative, random and covariate-dependent censoring.
+  – administrative, random and dependent censoring, for a single event
+  and for a multi-state process.
 - [`vignette("validation")`](https://survival-org.github.io/simpexp/articles/validation.md)
   – the same data-generating process simulated with **simpexp** and with
   other packages, and the same model fitted to both.

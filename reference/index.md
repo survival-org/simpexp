@@ -25,6 +25,18 @@ variables a hazard formula may depend on.
 - [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
   : Censor simulated event histories
 
+## Inspect and simulate again
+
+The returned object carries the specification it was simulated from, so
+it can describe itself and be simulated from again.
+
+- [`print(`*`<sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/sim_df.md)
+  [`summary(`*`<sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/sim_df.md)
+  [`print(`*`<summary.sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/sim_df.md)
+  : Simulated event histories
+- [`simulate(`*`<sim_df>`*`)`](https://survival-org.github.io/simpexp/reference/simulate.sim_df.md)
+  : Simulate from a fitted specification
+
 ## Package
 
 - [`simpexp`](https://survival-org.github.io/simpexp/reference/simpexp-package.md)

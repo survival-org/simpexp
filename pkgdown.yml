@@ -3,10 +3,11 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   censoring: censoring.html
+  hazards: hazards.html
   simpexp: simpexp.html
   time-scales: time-scales.html
   validation: validation.html
-last_built: 2026-12-11T14:07Z
+last_built: 2026-12-14T09:22Z
 urls:
   reference: https://survival-org.github.io/simpexp/reference
   article: https://survival-org.github.io/simpexp/articles

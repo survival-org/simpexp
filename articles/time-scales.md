@@ -5,6 +5,15 @@
 library(simpexp)
 ```
 
+This is the last rung of the ladder of
+[`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md).
+For a single event, for competing risks, and for the hazard shapes of
+[`vignette("hazards")`](https://survival-org.github.io/simpexp/articles/hazards.md),
+there is only one clock: time since the origin of the process. A state
+that can be left and re-entered introduces more, and the choice between
+them is what decides whether a multi-state process is Markov,
+semi-Markov or non-Markov.
+
 ## What a formula may depend on
 
 The right-hand side of a transition formula is evaluated on the
@@ -155,3 +164,12 @@ separates two failure modes: a model that cannot represent the
 dependence, and a model that can but does not find it. Fitting with the
 oracle features gives the ceiling against which a data-driven model is
 measured.
+
+## Where to go next
+
+- [`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
+  – how a censoring mechanism that depends on the state of the process
+  is expressed as a transition.
+- [`vignette("validation")`](https://survival-org.github.io/simpexp/articles/validation.md)
+  – the Markov and semi-Markov processes above simulated again with
+  `msm` and `gems`, and the same model fitted to both.
