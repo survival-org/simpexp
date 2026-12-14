@@ -16,7 +16,7 @@ test_that("covariate effects come out as specified", {
   set.seed(4)
   n   <- 40000
   df  <- data.frame(x = rbinom(n, 1, 0.5))
-  sim <- sim_pexp(~ log(0.2) + 0.7 * x, df, cut = seq(0, 80, by = 0.5))
+  sim <- sim_pexp(~ log(0.2) + 0.7 * x, df, cut = seq(0, 80, by = 2))
   ev  <- sim[sim$status == 1, ]
   # mean waiting time ratio equals exp(-beta) for constant hazards
   ratio <- mean(ev$tstop[ev$x == 1]) / mean(ev$tstop[ev$x == 0])

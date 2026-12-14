@@ -36,7 +36,7 @@ test_that("censoring can also be specified as a competing transition", {
     list(transition("0", "event", ~ log(0.3)),
          transition("0", "lost",  ~ log(0.1) + 0.5 * x)),
     data.frame(id = seq_len(n), x = rbinom(n, 1, 0.5)),
-    cut = seq(0, 40, by = 0.1), censoring_states = "lost")
+    cut = seq(0, 40, by = 1), censoring_states = "lost")
   # the censoring hazard depends on x, the event hazard does not
   expect_gt(mean(sim$to[sim$x == 1] == "lost", na.rm = TRUE),
             mean(sim$to[sim$x == 0] == "lost", na.rm = TRUE))

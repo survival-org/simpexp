@@ -15,7 +15,7 @@ test_that("the cause probabilities follow the hazards over time", {
   n   <- 40000
   # hazard of b grows with time, so late events are more often of cause b
   sim <- sim_pexp_cr(list(a = ~ log(0.2), b = ~ log(0.02) + 0.3 * t),
-    data.frame(id = seq_len(n)), cut = seq(0, 20, by = 0.05))
+    data.frame(id = seq_len(n)), cut = seq(0, 20, by = 0.1))
   ev  <- sim[sim$status == 1, ]
   share_early <- mean(ev$to[ev$tstop < 2] == "b")
   share_late  <- mean(ev$to[ev$tstop > 6] == "b")
