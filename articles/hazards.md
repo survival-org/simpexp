@@ -95,7 +95,7 @@ scaling.
 
 An effect that changes over follow-up is an interaction with a time
 scale. Here the log hazard ratio for treatment is `0.9 - 0.15 * t`,
-which decreases, is zero at `t = 6` and negative afterwards:
+which decreases, is zero at *t* = 6 and negative afterwards:
 
 ``` r
 
@@ -121,11 +121,11 @@ j   <- grepl("trt", colnames(X))
 cbind(t = nd$tend, truth = 0.9 - 0.15 * nd$tend,
   estimate = drop(X[, j] %*% coef(ftv)[j]))
 #>   t truth   estimate
-#> 1 1  0.75  0.7925386
-#> 2 3  0.45  0.4649234
-#> 3 5  0.15  0.1373342
-#> 4 7 -0.15 -0.1902346
-#> 5 9 -0.45 -0.5177848
+#> 1 1  0.75  0.7925594
+#> 2 3  0.45  0.4649351
+#> 3 5  0.15  0.1373339
+#> 4 7 -0.15 -0.1902492
+#> 5 9 -0.45 -0.5178159
 ```
 
 ## 3. Stratification

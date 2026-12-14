@@ -49,6 +49,7 @@
 <li>The returned object carries the specification it was simulated from in the attribute <code>"simpexp"</code>: the transitions with their formulas, the time grid, the origin, the terminal and censoring states, <code>max_transitions</code>, <code>keep_history</code>, the per-subject input data, and what <code><a href="../reference/add_censoring.html">add_censoring()</a></code> used. Row subsetting and <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code> keep it; selecting columns drops it.</li>
 <li>
 <code><a href="../reference/add_censoring.html">add_censoring()</a></code> can be called repeatedly, and every step is applied again when simulating from the result. Given times are reused by <code>id</code>, and <code>times</code> given as a function is called again.</li>
+<li>Objects censored with an earlier development version, which recorded a single censoring step, can still be simulated from again.</li>
 <li>
 <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> reports a hazard that uses <code>t_sojourn</code> or <code>t_entry</code> as depending on the subject’s history.</li>
 <li>A subject may enter exactly at a value of <code>cut</code> when a hazard uses, for example, <code>log(t_sojourn)</code>; this used to be an error.</li>

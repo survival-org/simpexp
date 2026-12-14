@@ -111,7 +111,7 @@ once per subject.</p>
 <span>    status <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">tt</span> <span class="op">&lt;=</span> <span class="fl">10</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="va">B</span> <span class="op">&lt;-</span> <span class="fl">10</span></span>
+<span><span class="va">B</span> <span class="op">&lt;-</span> <span class="fl">200</span></span>
 <span><span class="va">est</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">B</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">b</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1000</span> <span class="op">+</span> <span class="va">b</span><span class="op">)</span></span>
 <span>  <span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">n</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
@@ -125,13 +125,13 @@ once per subject.</p>
 <span>  mc_se    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">est</span>, <span class="fl">1</span>, <span class="va">sd</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">B</span><span class="op">)</span>,</span>
 <span>  truth    <span class="op">=</span> <span class="va">beta</span>,</span>
 <span>  row.names <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="co">#&gt;       source  estimate      mc_se truth</span></span>
-<span><span class="co">#&gt; 1    simpexp 0.6235827 0.01065173   0.6</span></span>
-<span><span class="co">#&gt; 2 msm::rpexp 0.5870984 0.01160832   0.6</span></span></code></pre></div>
-<p>With only ten replications, the two means still differ noticeably.
-Running the same code with <code>B &lt;- 200</code> gives 0.599 for
-both, with a Monte-Carlo standard error of 0.003. A Kolmogorov-Smirnov
-test on two large samples does not detect a difference between the
+<span><span class="co">#&gt;       source  estimate       mc_se truth</span></span>
+<span><span class="co">#&gt; 1    simpexp 0.5990775 0.002631835   0.6</span></span>
+<span><span class="co">#&gt; 2 msm::rpexp 0.5985535 0.002652381   0.6</span></span></code></pre></div>
+<p>Over 200 replications, the mean estimates are 0.599
+(<strong>simpexp</strong>) and 0.599 (<code><a href="https://chjackson.github.io/msm/reference/pexp.html" class="external-link">rpexp()</a></code>), with
+Monte-Carlo standard errors of 0.003 or less. A Kolmogorov-Smirnov test
+on two large samples does not detect a difference between the
 distributions of the observed times either:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
@@ -144,12 +144,38 @@ distributions of the observed times either:</p>
 <span><span class="co">#&gt; data:  a$tstop and b$tstop</span></span>
 <span><span class="co">#&gt; D = 0.00705, p-value = 0.7029</span></span>
 <span><span class="co">#&gt; alternative hypothesis: two-sided</span></span></code></pre></div>
-<p>The price of the per-subject interface is speed. For 100 000 subjects
-on this grid, <code><a href="https://chjackson.github.io/msm/reference/pexp.html" class="external-link">rpexp()</a></code> called once per subject takes about
-650 ms, against about 8 ms for the vectorised draw inside
-<strong>simpexp</strong> – same algorithm, same output, two orders of
-magnitude apart, because the loop pays R’s call overhead per
-subject.</p>
+<p>The price of the per-subject interface is speed. The timings below
+are medians of repeated runs for 100 000 subjects on this grid:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">43</span><span class="op">)</span></span>
+<span><span class="va">big</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">1e5</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fl">1e5</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">h</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="va">big</span><span class="op">$</span><span class="va">x</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">lrate</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="va">beta</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="va">lrate</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">big</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">lrate</span><span class="op">)</span>, byrow <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">e</span>      <span class="op">&lt;-</span> <span class="fu">simpexp</span><span class="fu">:::</span><span class="fu">expand_intervals</span><span class="op">(</span><span class="va">big</span>, <span class="va">cut</span><span class="op">)</span></span>
+<span><span class="va">h_long</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">lrate</span><span class="op">[</span><span class="va">e</span><span class="op">$</span><span class="va">interval</span><span class="op">]</span> <span class="op">+</span> <span class="va">beta</span> <span class="op">*</span> <span class="va">big</span><span class="op">$</span><span class="va">x</span><span class="op">[</span><span class="va">e</span><span class="op">$</span><span class="va">id</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co"># median elapsed time in ms over k runs</span></span>
+<span><span class="va">median_ms</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">expr</span>, <span class="va">k</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/substitute.html" class="external-link">substitute</a></span><span class="op">(</span><span class="va">expr</span><span class="op">)</span>; <span class="va">env</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sys.parent.html" class="external-link">parent.frame</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  <span class="fl">1000</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="va">k</span>, <span class="fu"><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">eval</a></span><span class="op">(</span><span class="va">ex</span>, <span class="va">env</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">timing</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  `rpexp(), once per subject` <span class="op">=</span> <span class="fu">median_ms</span><span class="op">(</span></span>
+<span>    <span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">big</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="fu">msm</span><span class="fu">::</span><span class="fu"><a href="https://chjackson.github.io/msm/reference/pexp.html" class="external-link">rpexp</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">h</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span>, <span class="va">h</span><span class="op">[</span><span class="va">i</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">lrate</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>, <span class="va">cut</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>  `simpexp, draw only` <span class="op">=</span> <span class="fu">median_ms</span><span class="op">(</span></span>
+<span>    <span class="fu">simpexp</span><span class="fu">:::</span><span class="fu">draw_waiting_time</span><span class="op">(</span><span class="va">h_long</span>, <span class="va">e</span><span class="op">$</span><span class="va">tstart</span>, <span class="va">e</span><span class="op">$</span><span class="va">tend</span>, <span class="va">e</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="fl">20</span><span class="op">)</span>,</span>
+<span>  `simpexp, whole sim_pexp() call` <span class="op">=</span> <span class="fu">median_ms</span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/sim_pexp.html">sim_pexp</a></span><span class="op">(</span><span class="op">~</span> <span class="va">lrate</span><span class="op">[</span><span class="va">interval</span><span class="op">]</span> <span class="op">+</span> <span class="va">beta</span> <span class="op">*</span> <span class="va">x</span>, <span class="va">big</span>, cut <span class="op">=</span> <span class="va">cut</span><span class="op">)</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">timing</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      rpexp(), once per subject             simpexp, draw only </span></span>
+<span><span class="co">#&gt;                           1477                             79 </span></span>
+<span><span class="co">#&gt; simpexp, whole sim_pexp() call </span></span>
+<span><span class="co">#&gt;                            220</span></span></code></pre></div>
+<p><code><a href="https://chjackson.github.io/msm/reference/pexp.html" class="external-link">rpexp()</a></code> called once per subject takes 1477 ms. The
+vectorised draw inside <strong>simpexp</strong> takes 79 ms, and the
+whole <code><a href="../reference/sim_pexp.html">sim_pexp()</a></code> call, which also expands the data into
+intervals and evaluates the formula, 220 ms. The algorithm is the same;
+the loop over subjects is about 19 times slower than the vectorised draw
+because it pays R’s call overhead per subject.</p>
 </div>
 <div class="section level2">
 <h2 id="a-continuous-hazard-simsurv">2. A continuous hazard: <code>simsurv</code><a class="anchor" aria-label="anchor" href="#a-continuous-hazard-simsurv"></a>
@@ -164,7 +190,7 @@ and the fitted model is a Weibull regression – the correct parametric
 model for the continuous version, and hence a model that <em>should</em>
 expose any discretisation bias. A Cox model is fitted as well; its
 coefficient is the column <code>beta_cox</code>.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">simsurv</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">lambda</span> <span class="op">&lt;-</span> <span class="fl">0.08</span>; <span class="va">gamma</span> <span class="op">&lt;-</span> <span class="fl">1.4</span>; <span class="va">beta_x</span> <span class="op">&lt;-</span> <span class="op">-</span><span class="fl">0.5</span></span>
@@ -207,11 +233,11 @@ bias shrinks with the grid width.</p>
 hazards are proportional on every grid, so the Cox model estimates the
 same coefficient on each of them. The Weibull model is misspecified for
 a step function, which slightly biases its <code>beta</code> towards 0
-on a coarse grid: for <code>by = 1</code>, <code>beta</code> is closer
-to 0 than <code>beta_cox</code> from the same data.</p>
+on a coarse grid: for <code>by = 1</code>, <code>beta</code> is -0.46
+and <code>beta_cox</code> from the same data is -0.474.</p>
 <p>Averaged over replications, the two simulators agree with the truth
 and with each other:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">B</span> <span class="op">&lt;-</span> <span class="fl">10</span>; <span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">4000</span></span>
 <span><span class="va">cuts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, by <span class="op">=</span> <span class="fl">0.02</span><span class="op">)</span></span>
 <span><span class="va">est</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">B</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">b</span><span class="op">)</span> <span class="op">{</span></span>
@@ -250,7 +276,7 @@ than against another sample. For a subject with covariate
 <p>with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
 the all-cause cumulative hazard.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cut</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">5</span>, <span class="fl">8</span>, <span class="fl">12</span><span class="op">)</span></span>
 <span><span class="va">r_rel</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">0.22</span>, <span class="fl">0.18</span>, <span class="fl">0.12</span>, <span class="fl">0.08</span>, <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="va">r_dth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.04</span>, <span class="fl">0.05</span>, <span class="fl">0.06</span>, <span class="fl">0.08</span>, <span class="fl">0.10</span>, <span class="fl">0.12</span><span class="op">)</span></span>
@@ -293,7 +319,7 @@ the all-cause cumulative hazard.</p>
 sample size (about 0.0022). The same holds for the cause-specific
 regression coefficients, fitted with one and the same model to both
 samples:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cs_cox</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">time</span>, <span class="va">cause</span>, <span class="va">x</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>relapse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">coxph</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">time</span>, <span class="va">cause</span> <span class="op">==</span> <span class="st">"relapse"</span><span class="op">)</span> <span class="op">~</span> <span class="va">x</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    death   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">coxph</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">time</span>, <span class="va">cause</span> <span class="op">==</span> <span class="st">"death"</span><span class="op">)</span> <span class="op">~</span> <span class="va">x</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -336,7 +362,7 @@ with <code><a href="https://chjackson.github.io/msm/reference/sim.msm.html" clas
 then fit the <em>same</em> <code>msm</code> model with exact transition
 times to both data sets and compare the estimated intensity
 matrices.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">q</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.35</span>, <span class="fl">0.05</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.50</span>, <span class="fl">0</span>, <span class="fl">0.12</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">states</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"healthy"</span>, <span class="st">"ill"</span>, <span class="st">"dead"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dimnames.html" class="external-link">dimnames</a></span><span class="op">(</span><span class="va">q</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">states</span>, <span class="va">states</span><span class="op">)</span></span>
@@ -395,7 +421,7 @@ matrices.</p>
 <p>The transition counts match as well (one replication; the diagonal
 holds the censored observations, whose state is unchanged at their last
 observation time):</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">301</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>`msm::sim.msm` <span class="op">=</span> <span class="fu">msm</span><span class="fu">::</span><span class="fu"><a href="https://chjackson.github.io/msm/reference/statetable.msm.html" class="external-link">statetable.msm</a></span><span class="op">(</span><span class="va">state</span>, <span class="va">id</span>, <span class="fu">panel_from_msm</span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>     simpexp        <span class="op">=</span> <span class="fu">msm</span><span class="fu">::</span><span class="fu"><a href="https://chjackson.github.io/msm/reference/statetable.msm.html" class="external-link">statetable.msm</a></span><span class="op">(</span><span class="va">state</span>, <span class="va">id</span>, <span class="fu">panel_from_simpexp</span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -423,9 +449,10 @@ illness-death model – <code>gems</code> stores one entry time per state
 and therefore cannot represent recurrence, so recovery is left out
 here.</p>
 <p>The sojourn time in <code>ill</code> before death is Weibull with
-shape 1.6, which in <strong>simpexp</strong> is written as the Weibull
-hazard in <code>t_sojourn</code>.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+shape <code>sh</code> and scale <code>sc</code>, which in
+<strong>simpexp</strong> is written as the Weibull hazard in
+<code>t_sojourn</code>.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">gems</span><span class="op">)</span></span>
 <span><span class="va">sh</span> <span class="op">&lt;-</span> <span class="fl">1.6</span>; <span class="va">sc</span> <span class="op">&lt;-</span> <span class="fl">6</span>; <span class="va">r_hi</span> <span class="op">&lt;-</span> <span class="fl">0.35</span>; <span class="va">r_hd</span> <span class="op">&lt;-</span> <span class="fl">0.05</span></span>
 <span><span class="va">maxt</span> <span class="op">&lt;-</span> <span class="fl">10</span>; <span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">4000</span></span>
@@ -459,7 +486,7 @@ hazard in <code>t_sojourn</code>.</p>
 <p>One and the same analysis is applied to both: occurrence/exposure
 rates for the two exits out of <code>healthy</code>, and a Weibull model
 for the sojourn time in <code>ill</code>.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">analyse</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">d</span><span class="op">$</span><span class="va">t_ill</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">t_ill</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">d</span><span class="op">$</span><span class="va">t_ill</span> <span class="op">&gt;</span> <span class="va">maxt</span><span class="op">]</span>     <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span>  <span class="va">d</span><span class="op">$</span><span class="va">t_dead</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">t_dead</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">d</span><span class="op">$</span><span class="va">t_dead</span> <span class="op">&gt;</span> <span class="va">maxt</span><span class="op">]</span>  <span class="op">&lt;-</span> <span class="cn">NA</span></span>

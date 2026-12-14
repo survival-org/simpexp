@@ -213,10 +213,7 @@ round(cbind(t = tt, truth = sapply(tt, S_true),
 #> [4,] 6 0.3741    0.4153 0.0063      0.3615 0.0065
 ```
 
-In units of the standard error, the deviations from the truth grow over
-time under dependent censoring and reach several standard errors at
-`t = 6`; under independent censoring they stay within two standard
-errors:
+In units of the standard error, the deviations from the truth are:
 
 ``` r
 
@@ -228,6 +225,10 @@ round(`colnames<-`(z, paste0("t=", tt)), 2)
 #> dependent    0.51 2.81  4.53  6.54
 #> independent -0.25 0.03 -0.98 -1.94
 ```
+
+Under dependent censoring they grow over time and reach 6.5 standard
+errors at *t* = 6; under independent censoring the largest absolute
+deviation is 1.9 standard errors.
 
 Censoring depends on the event process only through `frail`, so it is
 independent within each group, and the Kaplan-Meier estimator stratified
@@ -285,7 +286,8 @@ drop_rate <- function(d, state) {
   e <- d[d$from == state, ]
   sum(e$to == "dropout", na.rm = TRUE) / sum(e$tstop - e$tstart)
 }
-c(healthy = drop_rate(dep_msm, "healthy"), ill = drop_rate(dep_msm, "ill"))
+observed <- c(healthy = drop_rate(dep_msm, "healthy"), ill = drop_rate(dep_msm, "ill"))
+observed
 #>    healthy        ill 
 #> 0.08322408 0.19449570
 ```
@@ -303,18 +305,19 @@ ew <- function(d, state) {
   e <- d[d$from == state, ]
   sum(exp(0.5 * e$x) * (e$tstop - e$tstart)) / sum(e$tstop - e$tstart)
 }
-rbind(
+expected <- rbind(
   `exposure-weighted` = c(healthy = 0.08, ill = 0.20) *
     c(ew(dep_msm, "healthy"), ew(dep_msm, "ill")),
   `baseline distribution` = c(healthy = 0.08, ill = 0.20) * exp(0.5^2 / 2))
+expected
 #>                          healthy       ill
 #> exposure-weighted     0.08675304 0.1978212
 #> baseline distribution 0.09065188 0.2266297
 ```
 
-The observed rates are within a few percent of the exposure-weighted
-row, while the mean over the baseline distribution is roughly 15% above
-the exposure-weighted value for `ill`.
+The observed rates differ from the exposure-weighted row by at most
+4.1%, while the mean over the baseline distribution is 15% above the
+exposure-weighted value for `ill`.
 
 Both `dropout` and `dead` end the trajectory. Entering `dropout` gives
 `status = 0` because it is named in `censoring_states`; entering `dead`

@@ -277,10 +277,8 @@ censoring whose rate is the mean of the subjects’ dropout hazards:</p>
 <span><span class="co">#&gt; [2,] 2 0.7009    0.7147 0.0049      0.7011 0.0050</span></span>
 <span><span class="co">#&gt; [3,] 4 0.5055    0.5323 0.0059      0.4996 0.0061</span></span>
 <span><span class="co">#&gt; [4,] 6 0.3741    0.4153 0.0063      0.3615 0.0065</span></span></code></pre></div>
-<p>In units of the standard error, the deviations from the truth grow
-over time under dependent censoring and reach several standard errors at
-<code>t = 6</code>; under independent censoring they stay within two
-standard errors:</p>
+<p>In units of the standard error, the deviations from the truth
+are:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
 <span>  dependent   <span class="op">=</span> <span class="op">(</span><span class="va">km_d</span><span class="op">$</span><span class="va">surv</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">tt</span>, <span class="va">S_true</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="va">km_d</span><span class="op">$</span><span class="va">std.err</span>,</span>
@@ -289,6 +287,9 @@ standard errors:</p>
 <span><span class="co">#&gt;               t=1  t=2   t=4   t=6</span></span>
 <span><span class="co">#&gt; dependent    0.51 2.81  4.53  6.54</span></span>
 <span><span class="co">#&gt; independent -0.25 0.03 -0.98 -1.94</span></span></code></pre></div>
+<p>Under dependent censoring they grow over time and reach 6.5 standard
+errors at <em>t</em> = 6; under independent censoring the largest
+absolute deviation is 1.9 standard errors.</p>
 <p>Censoring depends on the event process only through
 <code>frail</code>, so it is independent within each group, and the
 Kaplan-Meier estimator stratified by <code>frail</code> is close to the
@@ -338,7 +339,8 @@ between the states:</p>
 <span>  <span class="va">e</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">from</span> <span class="op">==</span> <span class="va">state</span>, <span class="op">]</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">to</span> <span class="op">==</span> <span class="st">"dropout"</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">e</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"healthy"</span><span class="op">)</span>, ill <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"ill"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"healthy"</span><span class="op">)</span>, ill <span class="op">=</span> <span class="fu">drop_rate</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"ill"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">observed</span></span>
 <span><span class="co">#&gt;    healthy        ill </span></span>
 <span><span class="co">#&gt; 0.08322408 0.19449570</span></span></code></pre></div>
 <p>An occurrence/exposure rate weights each subject by its time at risk,
@@ -353,16 +355,17 @@ this mean is smaller than the mean over the baseline distribution of
 <span>  <span class="va">e</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">from</span> <span class="op">==</span> <span class="va">state</span>, <span class="op">]</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">0.5</span> <span class="op">*</span> <span class="va">e</span><span class="op">$</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">e</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">e</span><span class="op">$</span><span class="va">tstop</span> <span class="op">-</span> <span class="va">e</span><span class="op">$</span><span class="va">tstart</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span><span class="va">expected</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
 <span>  `exposure-weighted` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fl">0.08</span>, ill <span class="op">=</span> <span class="fl">0.20</span><span class="op">)</span> <span class="op">*</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu">ew</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"healthy"</span><span class="op">)</span>, <span class="fu">ew</span><span class="op">(</span><span class="va">dep_msm</span>, <span class="st">"ill"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  `baseline distribution` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>healthy <span class="op">=</span> <span class="fl">0.08</span>, ill <span class="op">=</span> <span class="fl">0.20</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">0.5</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">expected</span></span>
 <span><span class="co">#&gt;                          healthy       ill</span></span>
 <span><span class="co">#&gt; exposure-weighted     0.08675304 0.1978212</span></span>
 <span><span class="co">#&gt; baseline distribution 0.09065188 0.2266297</span></span></code></pre></div>
-<p>The observed rates are within a few percent of the exposure-weighted
-row, while the mean over the baseline distribution is roughly 15% above
-the exposure-weighted value for <code>ill</code>.</p>
+<p>The observed rates differ from the exposure-weighted row by at most
+4.1%, while the mean over the baseline distribution is 15% above the
+exposure-weighted value for <code>ill</code>.</p>
 <p>Both <code>dropout</code> and <code>dead</code> end the trajectory.
 Entering <code>dropout</code> gives <code>status = 0</code> because it
 is named in <code>censoring_states</code>; entering <code>dead</code>

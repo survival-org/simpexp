@@ -54,7 +54,7 @@ sim_rpexp <- function(dat) {
     status = as.integer(tt <= 10))
 }
 
-B <- 10
+B <- 200
 est <- vapply(seq_len(B), function(b) {
   set.seed(1000 + b)
   dat <- data.frame(id = 1:n, x = rbinom(n, 1, 0.5))
@@ -68,16 +68,17 @@ data.frame(
   mc_se    = apply(est, 1, sd) / sqrt(B),
   truth    = beta,
   row.names = NULL)
-#>       source  estimate      mc_se truth
-#> 1    simpexp 0.6235827 0.01065173   0.6
-#> 2 msm::rpexp 0.5870984 0.01160832   0.6
+#>       source  estimate       mc_se truth
+#> 1    simpexp 0.5990775 0.002631835   0.6
+#> 2 msm::rpexp 0.5985535 0.002652381   0.6
 ```
 
-With only ten replications, the two means still differ noticeably.
-Running the same code with `B <- 200` gives 0.599 for both, with a
-Monte-Carlo standard error of 0.003. A Kolmogorov-Smirnov test on two
-large samples does not detect a difference between the distributions of
-the observed times either:
+Over 200 replications, the mean estimates are 0.599 (**simpexp**) and
+0.599
+([`rpexp()`](https://chjackson.github.io/msm/reference/pexp.html)), with
+Monte-Carlo standard errors of 0.003 or less. A Kolmogorov-Smirnov test
+on two large samples does not detect a difference between the
+distributions of the observed times either:
 
 ``` r
 
@@ -93,13 +94,44 @@ suppressWarnings(ks.test(a$tstop, b$tstop))
 #> alternative hypothesis: two-sided
 ```
 
-The price of the per-subject interface is speed. For 100 000 subjects on
-this grid,
+The price of the per-subject interface is speed. The timings below are
+medians of repeated runs for 100 000 subjects on this grid:
+
+``` r
+
+set.seed(43)
+big <- data.frame(id = 1:1e5, x = rbinom(1e5, 1, 0.5))
+h   <- exp(outer(big$x, rep(1, length(lrate))) * beta +
+  matrix(lrate, nrow(big), length(lrate), byrow = TRUE))
+e      <- simpexp:::expand_intervals(big, cut)
+h_long <- exp(lrate[e$interval] + beta * big$x[e$id])
+# median elapsed time in ms over k runs
+median_ms <- function(expr, k) {
+  ex <- substitute(expr); env <- parent.frame()
+  1000 * median(replicate(k, system.time(eval(ex, env))[["elapsed"]]))
+}
+timing <- c(
+  `rpexp(), once per subject` = median_ms(
+    for (i in seq_len(nrow(big))) msm::rpexp(1, c(h[i, ], h[i, length(lrate)]), cut), 3),
+  `simpexp, draw only` = median_ms(
+    simpexp:::draw_waiting_time(h_long, e$tstart, e$tend, e$id), 20),
+  `simpexp, whole sim_pexp() call` = median_ms(
+    sim_pexp(~ lrate[interval] + beta * x, big, cut = cut), 5))
+round(timing)
+#>      rpexp(), once per subject             simpexp, draw only 
+#>                           1477                             79 
+#> simpexp, whole sim_pexp() call 
+#>                            220
+```
+
 [`rpexp()`](https://chjackson.github.io/msm/reference/pexp.html) called
-once per subject takes about 650 ms, against about 8 ms for the
-vectorised draw inside **simpexp** – same algorithm, same output, two
-orders of magnitude apart, because the loop pays R’s call overhead per
-subject.
+once per subject takes 1477 ms. The vectorised draw inside **simpexp**
+takes 79 ms, and the whole
+[`sim_pexp()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
+call, which also expands the data into intervals and evaluates the
+formula, 220 ms. The algorithm is the same; the loop over subjects is
+about 19 times slower than the vectorised draw because it pays R’s call
+overhead per subject.
 
 ## 2. A continuous hazard: `simsurv`
 
@@ -160,8 +192,8 @@ The covariate effect depends much less on the grid. The simulated
 hazards are proportional on every grid, so the Cox model estimates the
 same coefficient on each of them. The Weibull model is misspecified for
 a step function, which slightly biases its `beta` towards 0 on a coarse
-grid: for `by = 1`, `beta` is closer to 0 than `beta_cox` from the same
-data.
+grid: for `by = 1`, `beta` is -0.46 and `beta_cox` from the same data is
+-0.474.
 
 Averaged over replications, the two simulators agree with the truth and
 with each other:
@@ -390,8 +422,9 @@ The process below is a progressive illness-death model – `gems` stores
 one entry time per state and therefore cannot represent recurrence, so
 recovery is left out here.
 
-The sojourn time in `ill` before death is Weibull with shape 1.6, which
-in **simpexp** is written as the Weibull hazard in `t_sojourn`.
+The sojourn time in `ill` before death is Weibull with shape `sh` and
+scale `sc`, which in **simpexp** is written as the Weibull hazard in
+`t_sojourn`.
 
 ``` r
 

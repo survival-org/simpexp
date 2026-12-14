@@ -37,6 +37,8 @@
   can be called repeatedly, and every step is applied again when
   simulating from the result. Given times are reused by `id`, and
   `times` given as a function is called again.
+- Objects censored with an earlier development version, which recorded a
+  single censoring step, can still be simulated from again.
 - [`summary()`](https://rdrr.io/r/base/summary.html) reports a hazard
   that uses `t_sojourn` or `t_entry` as depending on the subject’s
   history.
