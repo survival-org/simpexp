@@ -70,12 +70,12 @@
     
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://survival-org.github.io/simpexp/">simpexp</a></span><span class="op">)</span></span></code></pre></div>
-<p>This article is about the time scales of multi-state processes, the
-last step in <code><a href="../articles/simpexp.html">vignette("simpexp")</a></code>. If all subjects start at
-time 0 and have a single episode, time since the origin and time in the
-current state are the same. In a multi-state process they differ once a
-subject has left the initial state, and the time scales and history
-features used in the hazards determine whether the process is Markov,
+<p>This is the last rung of the ladder of
+<code><a href="../articles/simpexp.html">vignette("simpexp")</a></code>. For a single event, for competing
+risks, and for the hazard shapes of <code><a href="../articles/hazards.html">vignette("hazards")</a></code>,
+there is only one clock: time since the origin of the process. A state
+that can be left and re-entered introduces more, and the choice between
+them is what decides whether a multi-state process is Markov,
 semi-Markov or non-Markov.</p>
 <div class="section level2">
 <h2 id="what-a-formula-may-depend-on">What a formula may depend on<a class="anchor" aria-label="anchor" href="#what-a-formula-may-depend-on"></a>
@@ -86,11 +86,6 @@ simulator provides the variables listed in <code><a href="../reference/time_scal
 Which of them a hazard uses decides the probabilistic structure of the
 process – nothing else does:</p>
 <table class="table">
-<colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
-</colgroup>
 <thead><tr class="header">
 <th>variable</th>
 <th>meaning</th>
@@ -115,14 +110,12 @@ process – nothing else does:</p>
 </tr>
 <tr class="even">
 <td><code>n_visits_&lt;state&gt;</code></td>
-<td>visits to <code>&lt;state&gt;</code> so far, including the current
-one</td>
+<td>visits to <code>&lt;state&gt;</code> so far</td>
 <td>non-Markov</td>
 </tr>
 <tr class="odd">
 <td><code>t_total_&lt;state&gt;</code></td>
-<td>time spent in <code>&lt;state&gt;</code> before the current
-episode</td>
+<td>time spent in <code>&lt;state&gt;</code> so far</td>
 <td>non-Markov</td>
 </tr>
 <tr class="even">
@@ -134,7 +127,7 @@ episode</td>
 <td><code>interval</code></td>
 <td>index of the current interval of <code>cut</code>
 </td>
-<td>Markov</td>
+<td>–</td>
 </tr>
 </tbody>
 </table>
@@ -153,9 +146,9 @@ formula <em>is</em> the specification of a semi-Markov process.</p>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>, <span class="st">"healthy"</span>,  <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.5</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>, <span class="st">"dead"</span>,     <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.05</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.1</span> <span class="op">*</span> <span class="va">t</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The hazard of dying while ill grows with time since the origin,
-identically for a subject who has just fallen ill and for one who has
-been ill for years.</p>
+<p>The hazard of dying while ill grows with calendar time, identically
+for a subject who has just fallen ill and for one who has been ill for
+years.</p>
 </div>
 <div class="section level2">
 <h2 id="semi-markov-the-clock-resets-on-entry">Semi-Markov: the clock resets on entry<a class="anchor" aria-label="anchor" href="#semi-markov-the-clock-resets-on-entry"></a>
@@ -167,9 +160,10 @@ been ill for years.</p>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>, <span class="st">"healthy"</span>,  <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.5</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>, <span class="st">"dead"</span>,     <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.05</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.4</span> <span class="op">*</span> <span class="va">t_sojourn</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Now the hazard depends on how long the current episode of illness has
-lasted. The two processes differ only in the hazard of dying while
-ill. These are the observed durations of the illness episodes:</p>
+<p>Now the risk depends on how long <em>this</em> episode of illness has
+lasted. The two processes have the same transition structure and differ
+only in that one variable; their sojourn-time distributions are visibly
+different.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">soj</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">e</span> <span class="op">&lt;-</span> <span class="va">s</span><span class="op">[</span><span class="va">s</span><span class="op">$</span><span class="va">from</span> <span class="op">==</span> <span class="st">"ill"</span>, <span class="op">]</span></span>
@@ -179,9 +173,9 @@ ill. These are the observed durations of the illness episodes:</p>
 <span><span class="co">#&gt;                     Min.   1st Qu.   Median     Mean  3rd Qu.     Max.</span></span>
 <span><span class="co">#&gt; markov      0.0001061092 0.4324054 1.066274 1.513517 2.132567 12.16489</span></span>
 <span><span class="co">#&gt; semi-Markov 0.0003750519 0.4750897 1.151195 1.533443 2.207250  8.73657</span></span></code></pre></div>
-<p>The semi-Markov hazard of dying rises steeply within an episode, so
-very long episodes are rarer than in the Markov process. The longest
-observed episode lasts 8.7 instead of 12.2.</p>
+<p>Because the semi-Markov hazard rises steeply within an episode, long
+illness episodes are cut short – the sojourn distribution has a much
+lighter tail.</p>
 </div>
 <div class="section level2">
 <h2 id="non-markov-history-dependence">Non-Markov: history dependence<a class="anchor" aria-label="anchor" href="#non-markov-history-dependence"></a>
@@ -196,8 +190,8 @@ one-line change.</p>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>, <span class="st">"healthy"</span>,  <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.5</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/transition.html">transition</a></span><span class="op">(</span><span class="st">"ill"</span>, <span class="st">"dead"</span>,     <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">0.03</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.1</span> <span class="op">*</span> <span class="va">t_total_ill</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  <span class="va">df</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>, keep_history <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p>Each episode of illness increases the hazard of the next one, and the
-time spent ill in earlier episodes increases the hazard of dying.
+<p>Each episode of illness makes the next one more likely, and the
+accumulated time spent ill raises the risk of dying.
 <code>keep_history = TRUE</code> returns the feature values the hazards
 were evaluated with, which is the ground truth of the data-generating
 process:</p>
@@ -213,8 +207,8 @@ process:</p>
 <span><span class="co">#&gt; 6  1       6     ill healthy  8.479224  8.578599            3   3.4602572</span></span>
 <span><span class="co">#&gt; 7  1       7 healthy     ill  8.578599 10.319620            3   3.5596318</span></span>
 <span><span class="co">#&gt; 8  1       8     ill healthy 10.319620 13.654427            4   3.5596318</span></span></code></pre></div>
-<p>The rate of becoming ill, by the number of previous illness episodes,
-shows this dependence in the data:</p>
+<p>That the mechanism really bites can be read off the data: the rate of
+becoming ill again, by the number of previous illness episodes.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">healthy</span> <span class="op">&lt;-</span> <span class="va">relapsing</span><span class="op">[</span><span class="va">relapsing</span><span class="op">$</span><span class="va">from</span> <span class="op">==</span> <span class="st">"healthy"</span>, <span class="op">]</span></span>
 <span><span class="va">healthy</span><span class="op">$</span><span class="va">k</span> <span class="op">&lt;-</span> <span class="va">healthy</span><span class="op">$</span><span class="va">n_visits_ill</span></span>
@@ -257,13 +251,12 @@ measured.</p>
 </h2>
 <ul>
 <li>
-<code><a href="../articles/censoring.html">vignette("censoring")</a></code> – how to simulate censoring that
-depends on covariates or on the state of the process.</li>
+<code><a href="../articles/censoring.html">vignette("censoring")</a></code> – how a censoring mechanism that
+depends on the state of the process is expressed as a transition.</li>
 <li>
-<code><a href="../articles/validation.html">vignette("validation")</a></code> – a Markov and a semi-Markov
-process simulated with <strong>simpexp</strong> and with
-<code>msm</code> and <code>gems</code>, and the same model fitted to
-both.</li>
+<code><a href="../articles/validation.html">vignette("validation")</a></code> – the Markov and semi-Markov
+processes above simulated again with <code>msm</code> and
+<code>gems</code>, and the same model fitted to both.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

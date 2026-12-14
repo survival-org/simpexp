@@ -2,8 +2,9 @@
 
 ### Articles
 
-In reading order: hazards for a single event, time scales of multi-state
-processes, censoring, and comparisons with other simulators.
+In reading order: a single event first, then the shapes a hazard can
+take, then the extra time scales that recurrent states bring, then
+censoring, then the comparisons against other simulators.
 
 - [Specifying
   hazards](https://survival-org.github.io/simpexp/articles/hazards.md):

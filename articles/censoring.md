@@ -5,14 +5,14 @@
 library(simpexp)
 ```
 
-This article covers three kinds of censoring: administrative censoring
-at the end of the study, random censoring that is independent of the
-process, and dependent censoring. Here, *dependent* means that the
-censoring hazard depends on covariates or on the state or history of the
-process. Estimators that ignore these variables can be biased if the
-variables also affect the event hazards.
+There are three kinds of censoring, and they are three different things,
+not three settings of one option. Administrative censoring is a property
+of the study window, independent random censoring is a second, unrelated
+clock, and dependent censoring is part of the process that generates the
+data. Only the third one changes what a correct estimator has to do,
+which is why it is the one worth getting right in a simulation.
 
-## Administrative censoring
+## Administrative censoring happens by itself
 
 The last value of `cut` is the end of follow-up. Whoever has not had an
 event by then gets `status = 0` and `to = NA`.
@@ -29,13 +29,14 @@ range(sim$tstop[sim$status == 0])
 #> [1] 10 10
 ```
 
-## Independent random censoring
+## Random censoring: cut the trajectories afterwards
 
-A censoring time that is independent of the process can be drawn
-separately and applied to the simulated trajectories.
+If the censoring time is independent of everything in the process,
+drawing it separately and cutting the trajectories is correct and
+simple. That is what
 [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
-does this: it shortens the episode containing the censoring time and
-drops everything after it.
+does: it shortens the episode containing the censoring time and drops
+everything after it.
 
 ``` r
 
@@ -51,8 +52,8 @@ mean(cens$status)
 #> [1] 0.2175
 ```
 
-Censoring times from any other distribution can be passed directly, for
-instance for a staggered end of follow-up:
+Any distribution will do – pass the times directly, for instance for a
+staggered end of follow-up:
 
 ``` r
 
@@ -60,8 +61,8 @@ add_censoring(sim, times = runif(nrow(df), 2, 10)) |> (\(d) mean(d$status))()
 #> [1] 0.266
 ```
 
-In a multi-state process, the episode that contains the censoring time
-is shortened and the later episodes of that subject are removed:
+On a multi-state process the cut falls wherever the censoring time
+lands, and the later episodes of that subject disappear:
 
 ``` r
 
@@ -83,50 +84,48 @@ rbind(uncensored = n_episodes(msm_sim), censored = n_episodes(cens_msm))
 #> censored    96  91  65  43  37  43
 ```
 
-## Dependent censoring
+## Dependent censoring belongs in the process
 
-With its `rate` argument,
+If the censoring hazard depends on covariates or on the state of the
+process, cutting afterwards is the wrong construction.
 [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
-draws all censoring times from the same exponential distribution, so
-they do not depend on the subject. Censoring times that depend on
-baseline covariates can be computed by the user and passed as `times`. A
-more general way is to simulate censoring as another cause or transition
-that competes with the event: its hazard then has its own formula, which
-can also use the current state and the history of the process, and `to`
-records which episodes it ended.
+draws the censoring time from a distribution that knows nothing about
+the subject, so no argument to it can produce a censoring time that
+competes with the event: competition is a property of the hazards, not
+of the marginal distribution of the times. The right construction is to
+let censoring be what it is – another cause, drawn in competition with
+the event.
 
-The formula shows what the censoring hazard depends on:
+Whether that censoring is benign or not is a property of the
+**formula**, not of the row it produces. There is no label on an episode
+that could say it, because a censoring state with a constant hazard,
+[`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md)
+with an exponential rate, and the end of the grid are the same thing
+statistically. What can be read off a formula is which of the names the
+simulator provides it uses, and that gives four cases:
 
-| censoring hazard | depends on | censoring is independent of the event process |
+| censoring hazard | depends on | consequence |
 |----|----|----|
-| `~ log(0.08)` | nothing | yes |
-| `~ log(0.08) + 0.05 * t` | time since the origin | yes |
-| `~ log(0.08) + 0.5 * x` | covariates | given `x` |
-| `~ log(0.08) + 0.3 * n_visits_ill` | the subject’s history | no |
+| `~ log(0.08)` | nothing | censoring is independent of everything |
+| `~ log(0.08) + 0.05 * t` | time only | still independent of the subject |
+| `~ log(0.08) + 0.5 * x` | covariates | dependent, and `x` is observed |
+| `~ log(0.08) + 0.3 * n_visits_ill` | the subject’s own history | dependent on the path so far |
 
-In a multi-state process, the first two rows require the same censoring
-hazard in every state; with different hazards, censoring depends on the
-state. `t_sojourn` and `t_entry` also depend on the subject’s history,
-because they depend on when the current state was entered.
-[`summary()`](https://rdrr.io/r/base/summary.html) lists the variables
-used in each hazard formula. It looks at one formula at a time, so it
-does not detect censoring hazards that differ between states, and it
-cannot tell what a lookup such as `z[cbind(id, interval)]` depends on.
-
-For a single event, the event and censoring times are independent given
-the covariates used in the formulas. In a multi-state process, the
-censoring hazard at any time depends only on the covariates and the
-state and history up to that time, not on the future of the process. To
-simulate informative censoring, let both hazards depend on a shared
-variable and leave that variable out of the analysis. A censoring
-transition cannot represent type II censoring, which needs a stopping
-rule across subjects.
+[`summary()`](https://rdrr.io/r/base/summary.html) reports this split
+for every transition of a simulated object, so the classification does
+not have to be kept in one’s head. Note what the last two cases are not:
+this simulator draws each trajectory from that subject’s own covariates
+and history, so it cannot make censoring depend on the unobserved
+residual lifetime, and it cannot produce type II censoring, which needs
+a stopping rule across subjects.
 
 ### A single event
 
-With one event of interest, the process has two causes, the event and
-loss to follow-up, and is simulated with
-[`sim_pexp_cr()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md):
+With one event of interest, the process has two causes: the event and
+loss to follow-up. That is
+[`sim_pexp_cr()`](https://survival-org.github.io/simpexp/reference/sim_pexp.md)
+with a second formula, and the dependence on covariates goes into it
+exactly as it would into any other hazard.
 
 ``` r
 
@@ -147,12 +146,13 @@ table(to = dep$to, status = dep$status, useNA = "ifany")
 #>   <NA>   831    0
 ```
 
-For frail subjects, the event hazard is multiplied by `exp(1)` (about
-2.7) and the hazard of loss to follow-up by `exp(1.2)` (about 3.3).
-Because `lost` is named in `censoring_states`, its episodes get
-`status = 0`, like the administratively censored ones. `to`
-distinguishes the two: it is `lost` for loss to follow-up and `NA` for
-administrative censoring.
+Frail subjects are twice as likely to have the event and three times as
+likely to disappear before it. Naming `lost` in `censoring_states` is
+what says that reaching it is not an event: those episodes come out with
+`status = 0`, like the administratively censored ones. `to` still names
+the cause, so the two kinds of censoring stay distinguishable – `lost`
+for the ones the process censored, `NA` for the ones that ran out of
+follow-up:
 
 ``` r
 
@@ -168,7 +168,7 @@ c(events = mean(dep$status), administrative = mean(is.na(dep$to)))
 ```
 
 Both hazards are constant within each group, so the occurrence/exposure
-rates per group estimate them:
+rates per group are the specification read back off the data:
 
 ``` r
 
@@ -184,11 +184,12 @@ do.call(rbind, lapply(0:1, function(k) {
 #>      1 0.274       0.272 0.276      0.266
 ```
 
-This censoring biases the marginal Kaplan-Meier estimator. Frail
-subjects are censored earlier, so the risk set contains too many
-low-risk subjects and the estimated survival curve is biased upwards.
-For comparison, the same event process is simulated with independent
-censoring whose rate is the mean of the subjects’ dropout hazards:
+What makes this worth simulating is that it breaks an estimator that
+independent censoring leaves alone. The frail subjects leave early, so
+the risk set drifts towards the low-risk group and a marginal
+Kaplan-Meier curve is biased upwards. Replacing the dependent censoring
+by independent censoring of the same average strength removes the bias,
+and the event process is identical in both:
 
 ``` r
 
@@ -212,10 +213,10 @@ round(cbind(t = tt, truth = sapply(tt, S_true),
 #> [4,] 6 0.3741    0.4153 0.0063      0.3615 0.0065
 ```
 
-In units of the standard error, the deviations from the truth grow over
-time under dependent censoring and reach several standard errors at
-`t = 6`; under independent censoring they stay within two standard
-errors:
+Read it against the standard errors. Expressed as deviations from the
+truth in units of the standard error, the independent case fluctuates
+around zero, while the dependent case drifts away monotonically and
+reaches several standard errors by `t = 6`:
 
 ``` r
 
@@ -228,11 +229,9 @@ round(`colnames<-`(z, paste0("t=", tt)), 2)
 #> independent -0.25 0.03 -0.98 -1.94
 ```
 
-Censoring depends on the event process only through `frail`, so it is
-independent within each group, and the Kaplan-Meier estimator stratified
-by `frail` is close to the true survival function of each group.
-Averaging the two curves with the group proportions as weights would
-give an estimate of marginal survival.
+The bias is not a defect of Kaplan-Meier, it is the price of ignoring
+`frail`. Conditioning on it is enough to repair the estimate, because
+the censoring is dependent only through that covariate:
 
 ``` r
 
@@ -250,11 +249,17 @@ data.frame(strata = s$strata, t = s$time, km = round(s$surv, 4),
 #>  frail=1 6 0.1987 0.1957
 ```
 
+That is the pair of comparisons a simulation study of dependent
+censoring needs: one sample where the censoring mechanism is benign, one
+where it is not, and the same event process underneath both.
+
 ### A multi-state process
 
-In a multi-state process, censoring is a transition that competes with
-the other transitions out of the current state. Its hazard may therefore
-depend on the state as well as on covariates:
+The construction generalises without a new idea: censoring is a
+transition like any other, competing with the transitions out of
+whichever state the subject currently occupies. Its hazard may therefore
+depend on the state as well as on covariates, which is what makes the
+multi-state case more than a relabelling.
 
 ``` r
 
@@ -274,9 +279,9 @@ table(dep_msm$to, useNA = "ifany")
 #>       0    2308    1777     922     301
 ```
 
-For a given `x`, the dropout hazard is 2.5 times as high while ill as
-while healthy. The observed dropout rates also differ between the
-states:
+The censoring time now comes out of the process: it is more than twice
+as likely while ill, and it depends on `x`. That dependence is visible
+in the data:
 
 ``` r
 
@@ -289,12 +294,13 @@ c(healthy = drop_rate(dep_msm, "healthy"), ill = drop_rate(dep_msm, "ill"))
 #> 0.08322408 0.19449570
 ```
 
-An occurrence/exposure rate weights each subject by its time at risk, so
-here it estimates the baseline rate times the *exposure-weighted* mean
-of `exp(0.5 * x)`. Subjects with larger `x` tend to drop out earlier, so
-they are less likely to reach `ill` and contribute less time at risk,
-and this mean is smaller than the mean over the baseline distribution of
-`x`:
+What those rates are is worth being careful about. An
+occurrence/exposure rate weights each subject by the time it
+contributes, so it estimates the *exposure-weighted* mean of
+`exp(0.5 * x)`, not the mean over subjects. Under dependent censoring
+the two differ, and in a direction the mechanism dictates: the subjects
+with the largest `x` drop out first, so they contribute least exposure
+and the observed rate sits below the average over subjects.
 
 ``` r
 
@@ -305,19 +311,22 @@ ew <- function(d, state) {
 rbind(
   `exposure-weighted` = c(healthy = 0.08, ill = 0.20) *
     c(ew(dep_msm, "healthy"), ew(dep_msm, "ill")),
-  `baseline distribution` = c(healthy = 0.08, ill = 0.20) * exp(0.5^2 / 2))
-#>                          healthy       ill
-#> exposure-weighted     0.08675304 0.1978212
-#> baseline distribution 0.09065188 0.2266297
+  `averaged over subjects` = c(healthy = 0.08, ill = 0.20) * exp(0.5^2 / 2))
+#>                           healthy       ill
+#> exposure-weighted      0.08675304 0.1978212
+#> averaged over subjects 0.09065188 0.2266297
 ```
 
-The observed rates are within a few percent of the exposure-weighted
-row, while the mean over the baseline distribution is roughly 15% above
-the exposure-weighted value for `ill`.
+The exposure-weighted column is the one the observed rates follow, to
+within a few percent, while the average over subjects overstates the
+`ill` rate by roughly 15%. That gap is the same selection that bent the
+Kaplan-Meier estimate in the single-event case, showing up here in a
+descriptive statistic.
 
-Both `dropout` and `dead` end the trajectory. Entering `dropout` gives
-`status = 0` because it is named in `censoring_states`; entering `dead`
-gives `status = 1`:
+`censoring_states` is what distinguishes `dropout` from an ordinary
+absorbing state. Both end the trajectory, but only the censoring state
+ends it without an event, and `dead` – a terminal state that was not
+declared as censoring – keeps `status = 1`:
 
 ``` r
 
@@ -331,8 +340,9 @@ table(to = dep_msm$to, status = dep_msm$status, useNA = "ifany")
 #>   <NA>     301    0
 ```
 
-[`summary()`](https://rdrr.io/r/base/summary.html) reports the realised
-transitions, the sources of censoring, and what each hazard depends on:
+[`summary()`](https://rdrr.io/r/base/summary.html) puts the pieces
+together – what was realised, where the censoring came from, and what
+each hazard depends on:
 
 ``` r
 
@@ -368,9 +378,11 @@ summary(dep_msm)
 
 ## Which one to use
 
-- Administrative censoring: set the last value of `cut` to the end of
-  follow-up.
-- Independent random censoring: use
+- **administrative** – set the end of `cut`; nothing else to do.
+- **independent random** –
   [`add_censoring()`](https://survival-org.github.io/simpexp/reference/add_censoring.md).
-- Censoring that depends on covariates, state or history: add a cause or
-  transition and name it in `censoring_states`.
+- **depends on covariates or state** – a further cause or transition,
+  named in `censoring_states`.
+
+Only the third kind changes what a correct estimator must do, which is
+exactly why it should not be faked by the first two.
