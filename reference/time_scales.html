@@ -72,7 +72,10 @@ refer to the same time point.</p></dd>
 
 <dt><code>t_sojourn</code></dt>
 <dd><p>Time spent in the current state, <code>tend - t_entry</code>
-("clock reset").</p></dd>
+("clock reset"). Like <code>t</code>, it is evaluated at the end of the current
+interval of <code>cut</code>, and these intervals do not start anew when a state is
+entered. The hazard therefore also depends on where in an interval the
+state was entered. This matters less on a finer grid.</p></dd>
 
 <dt><code>interval</code></dt>
 <dd><p>Index of the current interval in <code>cut</code>, so that a hazard
@@ -94,7 +97,7 @@ the current state.</p></dd>
 
 <dt><code>t_total_&lt;state&gt;</code></dt>
 <dd><p>Time spent in <code>&lt;state&gt;</code> before the current
-interval.</p></dd>
+episode. Time in the current episode is <code>t_sojourn</code>.</p></dd>
 
 
 </dl><p>A process whose hazards use only <code>t</code> is Markov; one that uses <code>t_sojourn</code>

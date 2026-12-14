@@ -5,14 +5,14 @@
 library(simpexp)
 ```
 
-This is the last rung of the ladder of
+This article is about the time scales of multi-state processes, the last
+step in
 [`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md).
-For a single event, for competing risks, and for the hazard shapes of
-[`vignette("hazards")`](https://survival-org.github.io/simpexp/articles/hazards.md),
-there is only one clock: time since the origin of the process. A state
-that can be left and re-entered introduces more, and the choice between
-them is what decides whether a multi-state process is Markov,
-semi-Markov or non-Markov.
+If all subjects start at time 0 and have a single episode, time since
+the origin and time in the current state are the same. In a multi-state
+process they differ once a subject has left the initial state, and the
+time scales and history features used in the hazards determine whether
+the process is Markov, semi-Markov or non-Markov.
 
 ## What a formula may depend on
 
@@ -28,10 +28,10 @@ process – nothing else does:
 | `t` (`= tend`) | time since the origin of the process | Markov |
 | `t_sojourn` | time already spent in the current state | semi-Markov |
 | `t_entry` | time at which the current state was entered | non-Markov |
-| `n_visits_<state>` | visits to `<state>` so far | non-Markov |
-| `t_total_<state>` | time spent in `<state>` so far | non-Markov |
+| `n_visits_<state>` | visits to `<state>` so far, including the current one | non-Markov |
+| `t_total_<state>` | time spent in `<state>` before the current episode | non-Markov |
 | `n_transitions` | transitions made so far | non-Markov |
-| `interval` | index of the current interval of `cut` | – |
+| `interval` | index of the current interval of `cut` | Markov |
 
 There is no switch to set: writing `t_sojourn` into a formula *is* the
 specification of a semi-Markov process.
@@ -50,9 +50,9 @@ markov <- sim_pexp_msm(
   df, cut = seq(0, 20, by = 0.1))
 ```
 
-The hazard of dying while ill grows with calendar time, identically for
-a subject who has just fallen ill and for one who has been ill for
-years.
+The hazard of dying while ill grows with time since the origin,
+identically for a subject who has just fallen ill and for one who has
+been ill for years.
 
 ## Semi-Markov: the clock resets on entry
 
@@ -66,10 +66,9 @@ semi <- sim_pexp_msm(
   df, cut = seq(0, 20, by = 0.1))
 ```
 
-Now the risk depends on how long *this* episode of illness has lasted.
-The two processes have the same transition structure and differ only in
-that one variable; their sojourn-time distributions are visibly
-different.
+Now the hazard depends on how long the current episode of illness has
+lasted. The two processes differ only in the hazard of dying while
+ill. These are the observed durations of the illness episodes:
 
 ``` r
 
@@ -83,9 +82,42 @@ rbind(markov = summary(soj(markov)), `semi-Markov` = summary(soj(semi)))
 #> semi-Markov 0.0003750519 0.4750897 1.151195 1.533443 2.207250  8.73657
 ```
 
-Because the semi-Markov hazard rises steeply within an episode, long
-illness episodes are cut short – the sojourn distribution has a much
-lighter tail.
+The semi-Markov hazard of dying rises steeply within an episode, so very
+long episodes are rarer than in the Markov process. The longest observed
+episode lasts 8.7 instead of 12.2.
+
+### Grid width and `t_sojourn`
+
+`t_sojourn` is evaluated at the end of the current interval of `cut`,
+and the intervals do not start anew when a state is entered. The
+simulation is exact for the resulting step function. As an approximation
+of a hazard that changes continuously with the time in the state, it has
+an error that depends on the grid width and on where in an interval the
+state was entered. If the total hazard of leaving a state increases with
+`t_sojourn`, the simulated sojourn times are too short on average.
+
+Here is the probability of staying in the state for more than 3 time
+units, for subjects who enter at time 0 or 0.33:
+
+``` r
+
+p_stay <- function(by, entry, n = 20000) {
+  s <- sim_pexp(~ log(0.05) + 0.8 * t_sojourn,
+    data.frame(id = seq_len(n), t_entry = entry), cut = seq(0, 5, by = by))
+  mean(s$tstop - s$tstart > 3)
+}
+widths <- c(1, 0.5, 0.1)
+tab <- rbind(`entry at 0` = sapply(widths, p_stay, entry = 0),
+  `entry at 0.33` = sapply(widths, p_stay, entry = 0.33))
+colnames(tab) <- paste("width", widths)
+cbind(tab, continuous = exp(-0.05 * (exp(0.8 * 3) - 1) / 0.8)) |> round(3)
+#>               width 1 width 0.5 width 0.1 continuous
+#> entry at 0      0.403     0.471     0.512      0.534
+#> entry at 0.33   0.379     0.464     0.519      0.534
+```
+
+To see whether a grid is fine enough, simulate with half the grid width
+and compare the results.
 
 ## Non-Markov: history dependence
 
@@ -103,8 +135,8 @@ relapsing <- sim_pexp_msm(
   df, cut = seq(0, 20, by = 0.1), keep_history = TRUE)
 ```
 
-Each episode of illness makes the next one more likely, and the
-accumulated time spent ill raises the risk of dying.
+Each episode of illness increases the hazard of the next one, and the
+time spent ill in earlier episodes increases the hazard of dying.
 `keep_history = TRUE` returns the feature values the hazards were
 evaluated with, which is the ground truth of the data-generating
 process:
@@ -113,19 +145,19 @@ process:
 
 head(relapsing[c("id", "episode", "from", "to", "tstart", "tstop",
                  "n_visits_ill", "t_total_ill")], 8)
-#>   id episode    from      to    tstart     tstop n_visits_ill t_total_ill
-#> 1  1       1 healthy     ill  0.000000  1.678785            0   0.0000000
-#> 2  1       2     ill healthy  1.678785  2.326540            1   0.0000000
-#> 3  1       3 healthy     ill  2.326540  5.291553            1   0.6477546
-#> 4  1       4     ill healthy  5.291553  8.104056            2   0.6477546
-#> 5  1       5 healthy     ill  8.104056  8.479224            2   3.4602572
-#> 6  1       6     ill healthy  8.479224  8.578599            3   3.4602572
-#> 7  1       7 healthy     ill  8.578599 10.319620            3   3.5596318
-#> 8  1       8     ill healthy 10.319620 13.654427            4   3.5596318
+#>   id episode    from      to      tstart       tstop n_visits_ill t_total_ill
+#> 1  1       1 healthy     ill  0.00000000  0.03291322            0    0.000000
+#> 2  1       2     ill healthy  0.03291322  1.35733501            1    0.000000
+#> 3  1       3 healthy     ill  1.35733501  9.05773957            1    1.324422
+#> 4  1       4     ill healthy  9.05773957 13.02852893            2    1.324422
+#> 5  1       5 healthy     ill 13.02852893 15.30599610            2    5.295211
+#> 6  1       6     ill healthy 15.30599610 15.65012826            3    5.295211
+#> 7  1       7 healthy     ill 15.65012826 16.20716247            3    5.639343
+#> 8  1       8     ill    dead 16.20716247 17.98380223            4    5.639343
 ```
 
-That the mechanism really bites can be read off the data: the rate of
-becoming ill again, by the number of previous illness episodes.
+The rate of becoming ill, by the number of previous illness episodes,
+shows this dependence in the data:
 
 ``` r
 
@@ -139,17 +171,17 @@ tab <- do.call(rbind, lapply(sort(unique(healthy$k)), function(k) {
 }))
 print(tab[tab$episodes > 30, ], digits = 3, row.names = FALSE)
 #>  n_visits_ill episodes  rate implied
-#>             0     2000 0.300   0.300
-#>             1     1856 0.387   0.385
-#>             2     1667 0.506   0.495
-#>             3     1387 0.653   0.635
-#>             4     1076 0.771   0.815
-#>             5      750 1.120   1.047
-#>             6      487 1.375   1.345
-#>             7      274 2.078   1.726
-#>             8      140 2.286   2.217
-#>             9       64 3.148   2.846
-#>            10       32 3.573   3.655
+#>             0     2000 0.304   0.300
+#>             1     1868 0.387   0.385
+#>             2     1682 0.508   0.495
+#>             3     1429 0.631   0.635
+#>             4     1067 0.841   0.815
+#>             5      747 1.011   1.047
+#>             6      451 1.443   1.345
+#>             7      257 1.757   1.726
+#>             8      125 2.175   2.217
+#>             9       57 2.485   2.846
+#>            10       32 4.188   3.655
 ```
 
 The empirical occurrence/exposure rates track `0.3 * exp(0.25 * k)`,
@@ -168,8 +200,8 @@ measured.
 ## Where to go next
 
 - [`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
-  – how a censoring mechanism that depends on the state of the process
-  is expressed as a transition.
+  – how to simulate censoring that depends on covariates or on the state
+  of the process.
 - [`vignette("validation")`](https://survival-org.github.io/simpexp/articles/validation.md)
-  – the Markov and semi-Markov processes above simulated again with
-  `msm` and `gems`, and the same model fitted to both.
+  – a Markov and a semi-Markov process simulated with **simpexp** and
+  with `msm` and `gems`, and the same model fitted to both.

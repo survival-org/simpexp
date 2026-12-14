@@ -21,9 +21,9 @@ Where a closed form exists it is the reference, not the other simulator.
 Two simulators agreeing with each other is weaker evidence than both
 agreeing with an exact calculation.
 
-The sections follow the ladder of
+The sections follow the order of
 [`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md):
-a single event first, then competing risks, then multi-state processes.
+single events, competing risks, multi-state processes.
 
 ## 1. Single event: `msm::rpexp`
 
@@ -73,9 +73,11 @@ data.frame(
 #> 2 msm::rpexp 0.5870984 0.01160832   0.6
 ```
 
-Both recover the log hazard ratio, and the Monte-Carlo standard errors
-show that the remaining difference is noise. The two samples are also
-distributionally indistinguishable:
+With only ten replications, the two means still differ noticeably.
+Running the same code with `B <- 200` gives 0.599 for both, with a
+Monte-Carlo standard error of 0.003. A Kolmogorov-Smirnov test on two
+large samples does not detect a difference between the distributions of
+the observed times either:
 
 ``` r
 
@@ -103,13 +105,13 @@ subject.
 
 **simpexp** approximates a continuous hazard by a step function;
 **simsurv** inverts the continuous cumulative hazard itself. The
-discretisation is then the only difference between them, and it is
-instructive to watch it vanish as the grid is refined. The
-data-generating process is Weibull,
+discretisation is then the only difference between them, and its effect
+shrinks as the grid is refined. The data-generating process is Weibull,
 $`h(t) = \lambda\gamma t^{\gamma-1}e^{\beta x}`$, and the fitted model
 is a Weibull regression – the correct parametric model for the
 continuous version, and hence a model that *should* expose any
-discretisation bias.
+discretisation bias. A Cox model is fitted as well; its coefficient is
+the column `beta_cox`.
 
 ``` r
 
@@ -123,7 +125,8 @@ weib_fit <- function(time, status, x) {
   m  <- survreg(Surv(time, status) ~ x, dist = "weibull")
   sh <- 1 / m$scale
   c(shape = sh, lambda = exp(-sh * coef(m)[["(Intercept)"]]),
-    beta = -coef(m)[["x"]] * sh, se_beta = sh * sqrt(vcov(m)["x", "x"]))
+    beta = -coef(m)[["x"]] * sh, se_beta = sh * sqrt(vcov(m)["x", "x"]),
+    beta_cox = coef(coxph(Surv(time, status) ~ x))[["x"]])
 }
 
 set.seed(7)
@@ -132,28 +135,33 @@ ss  <- simsurv(dist = "weibull", lambdas = lambda, gammas = gamma,
                betas = c(x = beta_x), x = dat, maxt = 10)
 ss  <- merge(ss, dat, by = "id")
 
-rows <- list(truth   = c(shape = gamma, lambda = lambda, beta = beta_x, se_beta = NA),
+rows <- list(truth   = c(shape = gamma, lambda = lambda, beta = beta_x, se_beta = NA,
+                         beta_cox = beta_x),
              simsurv = weib_fit(ss$eventtime, ss$status, ss$x))
 for (by in c(1, 0.25, 0.05)) {
   sp <- sim_pexp(~ log_h(t, x), dat, cut = seq(0, 10, by = by))
   rows[[paste0("simpexp, by = ", by)]] <- weib_fit(sp$tstop, sp$status, sp$x)
 }
 round(do.call(rbind, rows), 4)
-#>                     shape lambda    beta se_beta
-#> truth              1.4000 0.0800 -0.5000      NA
-#> simsurv            1.3930 0.0824 -0.4772  0.0162
-#> simpexp, by = 1    1.2582 0.1166 -0.4597  0.0161
-#> simpexp, by = 0.25 1.3487 0.0905 -0.5039  0.0163
-#> simpexp, by = 0.05 1.3898 0.0835 -0.4914  0.0162
+#>                     shape lambda    beta se_beta beta_cox
+#> truth              1.4000 0.0800 -0.5000      NA  -0.5000
+#> simsurv            1.3930 0.0824 -0.4772  0.0162  -0.4782
+#> simpexp, by = 1    1.2582 0.1166 -0.4597  0.0161  -0.4738
+#> simpexp, by = 0.25 1.3487 0.0905 -0.5039  0.0163  -0.5081
+#> simpexp, by = 0.05 1.3898 0.0835 -0.4914  0.0162  -0.4914
 ```
 
-The shape parameter is the quantity the grid costs: a step function
-cannot reproduce a power-law hazard on coarse intervals, and the fitted
-shape is pulled towards 1. Refining the grid removes it. The covariate
-effect, in contrast, moves only within its own standard error
-(`se_beta`) – discretising the baseline does not bias the proportional
-effect, which is the usual reason a coarse grid is tolerable in
-practice.
+The grid mainly affects the baseline parameters: a step function cannot
+reproduce a power-law hazard on coarse intervals, so the fitted shape is
+pulled towards 1, and `lambda` is too large. This bias shrinks with the
+grid width.
+
+The covariate effect depends much less on the grid. The simulated
+hazards are proportional on every grid, so the Cox model estimates the
+same coefficient on each of them. The Weibull model is misspecified for
+a step function, which slightly biases its `beta` towards 0 on a coarse
+grid: for `by = 1`, `beta` is closer to 0 than `beta_cox` from the same
+data.
 
 Averaged over replications, the two simulators agree with the truth and
 with each other:
@@ -465,7 +473,7 @@ and the Weibull sojourn distribution in `ill`, within Monte-Carlo error.
 | comparison | reference | agreement |
 |----|----|----|
 | single event, piecewise constant | [`msm::rpexp`](https://chjackson.github.io/msm/reference/pexp.html) + exact inversion | within MC error |
-| single event, Weibull | `simsurv` (continuous inversion) | within MC error, grid refines away the discretisation |
+| single event, Weibull | `simsurv` (continuous inversion) | Cox coefficient within MC error; bias of the Weibull baseline parameters shrinks with the grid width |
 | competing risks | closed form + latent failure times | within MC error |
 | multi-state, Markov | [`msm::sim.msm`](https://chjackson.github.io/msm/reference/sim.msm.html), fitted `msm` model | within MC error |
 | multi-state, semi-Markov | `gems` | within MC error |

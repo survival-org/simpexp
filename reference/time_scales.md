@@ -26,6 +26,10 @@ variables are available.
 - `t_sojourn`:
 
   Time spent in the current state, `tend - t_entry` ("clock reset").
+  Like `t`, it is evaluated at the end of the current interval of `cut`,
+  and these intervals do not start anew when a state is entered. The
+  hazard therefore also depends on where in an interval the state was
+  entered. This matters less on a finer grid.
 
 - `interval`:
 
@@ -45,7 +49,8 @@ variables are available.
 
 - `t_total_<state>`:
 
-  Time spent in `<state>` before the current interval.
+  Time spent in `<state>` before the current episode. Time in the
+  current episode is `t_sojourn`.
 
 A process whose hazards use only `t` is Markov; one that uses
 `t_sojourn` is semi-Markov; one that uses the history features is

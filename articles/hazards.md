@@ -5,37 +5,31 @@
 library(simpexp)
 ```
 
-[`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md)
-builds a process up from a single event to a multi-state model. This
-article stays on the first rung of that ladder – one event, one episode
-per subject – and works through what the *hazard* of that event may look
-like. The four shapes below are the ones that applied models are
-actually made of: a non-linear covariate effect, an effect that changes
-over follow-up, a baseline that differs between strata, and a covariate
-that changes value during follow-up.
+This article shows four common hazard specifications for a single event:
+a non-linear covariate effect, an effect that changes over follow-up, a
+baseline that differs between strata, and a covariate that changes value
+during follow-up.
 
-None of them is a feature of the simulator. The right-hand side of the
-formula is evaluated as ordinary R code on the interval-expanded data –
-one row per subject and interval of `cut`, with the covariates of `data`
-and the variables of
-[`?time_scales`](https://survival-org.github.io/simpexp/reference/time_scales.md)
-in scope – and whatever that expression returns is taken as the
-log-hazard on that interval. So the question is never “does simpexp
-support this”, it is “can I write it down as a function of the columns
-that are in scope”.
+All four are written in the formula. The right-hand side of the formula
+is evaluated as ordinary R code on the interval-expanded data, which has
+one row per subject and interval of `cut` and contains the covariates of
+`data` and the variables of
+[`?time_scales`](https://survival-org.github.io/simpexp/reference/time_scales.md).
+The expression must return finite log-hazards, either one value per row
+or a single value for all rows.
 
-## Fitting back, as the check
+## Checking the simulations by estimation
 
-Every section below ends by estimating what was simulated. The hazards
-are piecewise constant on the intervals of `cut` and are evaluated at
-the right-hand end of each interval, which is the convention under which
-piecewise exponential additive models are fitted, so the model and the
-specification refer to the same quantity. The expansion is the same in
-all four cases and is worth defining once.
+Each section fits a model to the simulated data and compares the
+estimates with the specification. The hazards are constant on the
+intervals of `cut` and evaluated at the right-hand end of each interval,
+the same convention as in piecewise exponential additive models. All
+four sections use this expansion:
 
 ``` r
 
-# one row per subject and interval still at risk, with log exposure as offset
+# one row per subject and interval still at risk, with log exposure as offset;
+# assumes that all episodes start at 0
 ped <- function(sim, cut) {
   lo <- cut[-length(cut)]
   hi <- cut[-1L]
@@ -53,7 +47,7 @@ ped <- function(sim, cut) {
 ## 1. Non-linear covariate effects
 
 A non-linear effect is written as a non-linear function of the
-covariate. There is nothing to declare and nothing to switch on.
+covariate.
 
 ``` r
 
@@ -66,9 +60,8 @@ mean(sim$status)
 #> [1] 0.5666667
 ```
 
-A smooth term recovers `f` up to the additive constant that a centred
-smooth cannot identify, so truth and estimate are compared after
-centring both.
+A centred smooth term estimates `f` up to an additive constant, so truth
+and estimate are both centred for the comparison.
 
 ``` r
 
@@ -88,15 +81,21 @@ legend("topright", c("estimated", "truth"), lwd = 2, lty = c(1, 2),
 ![Estimated smooth effect of x against the simulated
 truth](hazards_files/figure-html/unnamed-chunk-4-1.png)
 
-The same holds for a covariate that enters through a basis rather than a
-closed form; the formula may call any function that is visible from the
-environment in which it was written.
+The formula may call any function that is visible from the environment
+in which it was written. Transformations that depend on the whole
+sample, such as orthogonal polynomials from
+[`poly()`](https://rdrr.io/r/stats/poly.html) or centring with
+[`scale()`](https://rdrr.io/r/base/scale.html), should be computed in
+`data` beforehand. Inside the formula they are computed from the
+interval-expanded rows, which rescales orthogonal polynomials and, if
+subjects contribute different numbers of rows, also changes centring and
+scaling.
 
 ## 2. Time-varying effects
 
 An effect that changes over follow-up is an interaction with a time
-scale. Here the treatment effect starts at `0.9` and wears off, crossing
-zero at `t = 6`:
+scale. Here the log hazard ratio for treatment is `0.9 - 0.15 * t`,
+which decreases, is zero at `t = 6` and negative afterwards:
 
 ``` r
 
@@ -106,10 +105,9 @@ mean(tvc$status)
 #> [1] 0.8385
 ```
 
-Note which time scale is used. `t` is an alias of `tend`, the end of the
-current interval, so the effect is the one that a model evaluating the
-hazard at interval ends will estimate. Fitting a smooth interaction
-gives it back:
+`t` is an alias of `tend`, the end of the current interval, so the model
+uses `tend` as its time variable. A smooth interaction estimates the
+effect:
 
 ``` r
 
@@ -132,10 +130,10 @@ cbind(t = nd$tend, truth = 0.9 - 0.15 * nd$tend,
 
 ## 3. Stratification
 
-A stratified baseline is a baseline hazard per group, with no functional
-form imposed across groups. `interval` is the index of the current
-interval of `cut`, so a matrix of rates indexed by group and interval
-*is* the specification – no closed form is needed at all.
+A stratified baseline is a separate baseline hazard per group, with no
+functional relationship assumed between groups. `interval` is the index
+of the current interval of `cut`, so the baselines can be given as a
+matrix of rates indexed by group and interval:
 
 ``` r
 
@@ -155,8 +153,7 @@ table(str$grp, str$status)
 
 The rows of `rates` are matched by the integer codes of the factor, so
 the order of its levels is the order of the rows. Occurrence/exposure
-rates per group and interval are the non-parametric estimate of exactly
-what went in:
+rates per group and interval estimate these hazards:
 
 ``` r
 
@@ -173,16 +170,15 @@ round(rbind(`b truth` = rates["b", ], `b estimate` = obs["b", ]), 3)
 #> b estimate 0.26 0.209 0.154 0.104 0.074 0.063 0.093 0.159 0.233 0.275
 ```
 
-The two baselines cross, which no proportional-hazards specification
-between the groups could produce. That is the point of stratifying
-rather than adding a group main effect.
+The two baselines cross, so their ratio is not constant over time and a
+group main effect (proportional hazards) could not represent them.
 
 ## 4. Time-dependent covariates
 
 A covariate whose value changes during follow-up is read inside the
 formula, by subject and interval. The hazard is evaluated once per
-interval, and a piecewise constant covariate on the same grid is
-constant exactly there, so the two line up without approximation.
+interval, so a covariate that is piecewise constant on the same grid is
+represented exactly.
 
 ``` r
 
@@ -197,9 +193,9 @@ mean(tdc$status)
 ```
 
 `id` is the subject identifier of `data`, added by the simulator when
-`data` has no such column; supplying it explicitly, as here, is what
-makes the row index of `z` meaningful. To fit the effect back, the same
-lookup reconstructs the covariate on the expanded data:
+`data` has no such column; here it is supplied explicitly because it
+serves as the row index of `z`. For estimation, the same lookup
+reconstructs the covariate on the expanded data:
 
 ``` r
 
@@ -223,24 +219,23 @@ sim_pexp(~ log(0.05) + 1.2 * dose(t), data.frame(id = 1:500), cut = cut_z) |>
 #> [1] 0.74
 ```
 
-Two things are worth keeping in mind. The covariate is only ever seen at
-the resolution of `cut`, so a covariate that moves faster than the grid
-needs a finer grid – the grid is part of the model. And a covariate
-whose future values depend on the process itself is no longer an
-external covariate; expressing that dependence is what the history
+The covariate enters the hazard only at the resolution of `cut`, so one
+that changes faster than the grid needs a finer grid. A table of values
+computed in advance can only represent an external covariate, one whose
+path does not depend on the event process. Dependence on earlier
+transitions of a multi-state process is expressed with the history
 features of
-[`vignette("time-scales")`](https://survival-org.github.io/simpexp/articles/time-scales.md)
-are for.
+[`vignette("time-scales")`](https://survival-org.github.io/simpexp/articles/time-scales.md);
+other internal covariates are not supported.
 
 ## Where to go next
 
 - [`vignette("simpexp")`](https://survival-org.github.io/simpexp/articles/simpexp.md)
-  – the ladder from a single event to a multi-state process.
+  – an overview from a single event to a multi-state process.
 - [`vignette("time-scales")`](https://survival-org.github.io/simpexp/articles/time-scales.md)
-  – which time scale a hazard may look back at, and how that decides
-  whether a multi-state process is Markov, semi-Markov or non-Markov.
+  – which time scales a hazard may depend on, and which of them make a
+  multi-state process Markov, semi-Markov or non-Markov.
 - [`vignette("censoring")`](https://survival-org.github.io/simpexp/articles/censoring.md)
   – administrative, random and dependent censoring.
 - [`vignette("validation")`](https://survival-org.github.io/simpexp/articles/validation.md)
-  – the same specifications simulated with other packages and fitted
-  with the same model.
+  – comparisons with other simulators and closed-form results.
