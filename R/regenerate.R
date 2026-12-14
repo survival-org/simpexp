@@ -22,6 +22,18 @@ check_regen_data <- function(data, spec) {
     stop("`data` is missing covariate(s) the hazards use: ",
       paste(missing, collapse = ", "), ".", call. = FALSE)
   }
+  # New subjects need their own exposure profiles: a cumulative effect is a
+  # function of the subject's exposure, and there is nothing in the stored
+  # specification that could invent one for a subject it has never seen. The
+  # columns are required rather than guessed at; see `?add_tdc`.
+  cumu_vars <- unique(unlist(lapply(spec$transitions, function(tr)
+    unlist(lapply(tr$cumulative, `[[`, "vars"), use.names = FALSE))))
+  missing_z <- setdiff(cumu_vars, names(data))
+  if (length(missing_z)) {
+    stop("`data` is missing the exposure column(s) a cumulative effect needs: ",
+      paste(missing_z, collapse = ", "), ".\nAdd them with `add_tdc()` before ",
+      "simulating from new subjects.", call. = FALSE)
+  }
   invisible(data)
 }
 

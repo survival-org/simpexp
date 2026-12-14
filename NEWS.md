@@ -8,8 +8,9 @@
   and history-dependent processes are all expressed the same way. The index of
   the current interval is available as `interval`, so a hazard given as one
   rate per interval needs no closed form.
-* Five vignettes: getting started, specifying hazards, time scales, censoring,
-  and a validation study against `msm`, `simsurv` and `gems`.
+* Six vignettes: getting started, specifying hazards, time scales, censoring,
+  cumulative effects, and a validation study against `msm`, `simsurv` and
+  `gems`.
 * An episode that enters a state named in `censoring_states` now gets
   `status = 0`, as documented; it used to get `status = 1`, so analyses that
   used `status` as an event indicator counted censoring as an event. `to` is
@@ -46,3 +47,12 @@
 * `terminal_states` and `censoring_states` are checked against the states the
   transitions mention, and an unknown name is an error. It used to be ignored
   silently.
+* Hazards can carry a cumulative effect of a time-dependent covariate, given
+  after a `|` in the formula as a sum of `fcumu()` terms and supporting the
+  general form `f(t, t_z, z)`; `add_tdc()` builds the exposure profiles. The
+  effect belongs to a transition, so the transitions of a multi-state process
+  may carry different exposures, different lag-lead windows, or none, and
+  single event and competing risks inherit it. Ported from pammtools, with two
+  differences: the lag-lead window is applied at the interval's end, where this
+  package evaluates a hazard, and exposure profiles stay out of the simulated
+  columns.

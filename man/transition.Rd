@@ -12,7 +12,9 @@ transition(from, to, formula)
 \item{to}{Target state, a single string or number.}
 
 \item{formula}{One-sided formula for the log-hazard of this transition, e.g.
-\code{~ log(0.1) + 0.3 * x + 0.05 * t_sojourn}.}
+\code{~ log(0.1) + 0.3 * x + 0.05 * t_sojourn}. A cumulative effect is added
+after a \code{|}, e.g.
+\code{~ log(0.1) + 0.3 * x | fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll)}.}
 }
 \value{
 An object of class \code{pexp_transition}.
@@ -24,9 +26,21 @@ on the interval-expanded data, so it may use covariates of \code{data} as well a
 the time scales and history features that the simulator provides (see
 \link{time_scales}).
 }
+\details{
+A hazard may also carry a cumulative effect of a time-dependent covariate,
+given after a \code{|} in the formula; see \code{\link[=fcumu]{fcumu()}} and \code{vignette("cumulative-effects")}.
+Because the effect belongs to the transition rather than to the process, the
+transitions of a multi-state model may carry different exposures, different
+lag-lead windows, or none at all.
+}
 \examples{
 transition(0, 1, ~ log(0.5) + 0.2 * x)
+
+# with a cumulative effect of an exposure
+ll <- function(t, tz) t >= tz
+f <- function(t, tz, z) z * exp(-(t - tz))
+transition(0, 1, ~ log(0.5) | fcumu(t, tz, z.tz, f_xyz = f, ll_fun = ll))
 }
 \seealso{
-\code{\link[=sim_pexp_msm]{sim_pexp_msm()}}, \link{time_scales}
+\code{\link[=sim_pexp_msm]{sim_pexp_msm()}}, \link{time_scales}, \code{\link[=fcumu]{fcumu()}}
 }

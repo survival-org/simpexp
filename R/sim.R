@@ -156,7 +156,13 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
   data <- as.data.frame(data)
   if (!("id" %in% names(data))) data$id <- seq_len(nrow(data))
   if (anyDuplicated(data$id)) stop("`id` must be unique.", call. = FALSE)
-  covariates <- setdiff(names(data), c("id", "from", "t_entry"))
+  # Exposure profiles are list columns, one per subject. They are not
+  # covariates in the linear predictor -- they cannot be used in arithmetic,
+  # and repeating a whole profile on every interval and every episode would
+  # dominate the size of the result -- so they are kept out of `covariates` and
+  # reached through the stored specification instead.
+  exposures  <- names(data)[!vapply(data, is.atomic, logical(1))]
+  covariates <- setdiff(names(data), c("id", "from", "t_entry", exposures))
 
   state <- if ("from" %in% names(data)) as.character(data$from) else {
     if (is.null(origin)) origin <- str$transient[1L]
@@ -168,6 +174,13 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
       paste(unknown, collapse = ", "), ".", call. = FALSE)
   }
   entry <- if ("t_entry" %in% names(data)) as.numeric(data$t_entry) else rep.int(0, nrow(data))
+
+  # Cumulative effects depend on absolute process time and on the subject's
+  # exposure profile, so their contribution to a log-hazard is fixed once the
+  # subject and the interval are known. Computing it here, once per transition
+  # and subject, keeps it out of the round loop, where the same subject may be
+  # expanded again for every state it visits.
+  cumu <- cumu_matrices(trans, data, cut)
 
   # history, carried along as one row per subject
   hist <- init_history(data$id, state, str$states)
@@ -190,7 +203,7 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
     for (s in unique(at_risk$state)) {
       idx <- at_risk[at_risk$state == s, , drop = FALSE]
       out <- sim_one_state(s, idx, data, hist, trans, str, cut, horizon, covariates,
-        keep_history)
+        keep_history, cumu)
       episodes[[length(episodes) + 1L]] <- out$episodes   # append, never overwrite:
       hist <- out$history                                 # states may recur
       cont <- out$episodes$status == 1L &
@@ -223,6 +236,7 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
       keep_history     = keep_history,
       data             = data,
       covariates       = covariates,
+      exposures        = exposures,
       censoring        = NULL),
     class = "simpexp_spec")
 
@@ -231,7 +245,7 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
 
 # One round for the subjects that are currently in state `s`.
 sim_one_state <- function(s, idx, data, hist, trans, str, cut, horizon, covariates,
-                          keep_history = FALSE) {
+                          keep_history = FALSE, cumu = NULL) {
   k        <- str$by_origin[[s]]
   targets  <- str$to[k]
   rows     <- idx$row
@@ -244,8 +258,14 @@ sim_one_state <- function(s, idx, data, hist, trans, str, cut, horizon, covariat
   exp_data$t_sojourn <- exp_data$tend - exp_data$t_entry
 
   hazards <- vapply(k, function(i) {
-    eta <- eval(trans[[i]]$formula[[2L]], exp_data, environment(trans[[i]]$formula))
+    eta <- eval(trans[[i]]$lp, exp_data, environment(trans[[i]]$formula))
     if (length(eta) == 1L) eta <- rep.int(eta, nrow(exp_data))
+    # The cumulative part is looked up rather than evaluated: it was computed
+    # for every subject and interval before the loop. `.row` indexes the
+    # subjects at risk in this round, `rows` maps them back to `data`.
+    if (!is.null(cumu[[i]])) {
+      eta <- eta + cumu[[i]][cbind(rows[exp_data$.row], exp_data$interval)]
+    }
     assert_numeric(eta, any.missing = FALSE, finite = TRUE,
       .var.name = paste0("log-hazard of ", format(trans[[i]])))
     exp(eta)
