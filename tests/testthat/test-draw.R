@@ -29,6 +29,17 @@ test_that("subjects entering mid-interval start there, not at the interval bound
   expect_equal(e$tend[e$id == 2], c(2, 3))
 })
 
+test_that("subjects entering at a grid point get no interval of length 0", {
+  e <- simpexp:::expand_intervals(data.frame(id = 1:2), cut = c(0, 1, 2, 3),
+    entry = c(0, 1))
+  expect_equal(e$tstart[e$id == 2], c(1, 2))
+  expect_equal(e$interval[e$id == 2], c(2L, 3L))
+  # log(t_sojourn) would be -Inf on such an interval
+  expect_s3_class(
+    sim_pexp(~ log(t_sojourn), data.frame(id = 1:5, t_entry = 1), cut = c(0, 1, 2, 3)),
+    "sim_df")
+})
+
 test_that("negative hazards are refused", {
   expect_error(
     simpexp:::draw_waiting_time(c(-1, 1), c(0, 1), c(1, 2), c(1, 1)),

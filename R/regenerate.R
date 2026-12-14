@@ -53,10 +53,10 @@ regenerate_sim <- function(object, overrides = list()) {
 
   out <- do.call(sim_event_history, args)
   # The object stands for the whole pipeline that produced it, so censoring
-  # added after the fact is added again: with a rate it is redrawn, with given
-  # times it is reapplied, which only fits data of the same size.
-  if (!is.null(spec$censoring)) {
-    cens <- spec$censoring
+  # added after the fact is added again, step by step: with a rate or a function
+  # it is redrawn, with given times it is reapplied by `id`, which only fits data
+  # with the same subjects.
+  for (cens in spec$censoring) {
     out <- if (is.null(cens$times)) {
       add_censoring(out, rate = cens$rate,
         keep_censoring_time = cens$keep_censoring_time)

@@ -139,8 +139,10 @@ print.summary.sim_df <- function(x, ...) {
     values <- c(values, unname(o$censoring_states))
   }
   if (o$add_censoring > 0L) {
-    how <- if (is.null(x$censoring$rate)) "given times" else
-      paste0("rate ", format(x$censoring$rate))
+    how <- paste(vapply(x$censoring, function(step)
+      if (!is.null(step$rate)) paste0("rate ", format(step$rate)) else
+        if (is.function(step$times)) "times from a function" else "given times",
+      character(1)), collapse = ", ")
     labels <- c(labels, paste0("censored by add_censoring() (", how, ")"))
     values <- c(values, o$add_censoring)
   }
@@ -154,7 +156,7 @@ print.summary.sim_df <- function(x, ...) {
     z <- x$classification[[nm]]
     detail <- c(
       if (length(z$covariates)) paste0("covariates: ", paste(z$covariates, collapse = ", ")),
-      if (length(z$time)) paste0("time: ", paste(z$time, collapse = ", ")),
+      if (length(z$time)) paste0("time scales: ", paste(z$time, collapse = ", ")),
       if (length(z$history)) paste0("history: ", paste(z$history, collapse = ", ")),
       if (length(z$other)) paste0("from the formula's environment: ",
         paste(z$other, collapse = ", ")))

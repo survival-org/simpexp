@@ -17,6 +17,7 @@ test_that("classify_hazard reads the three name sets off the formula", {
 
   c3 <- classify_hazard(~ log(0.1) + 0.4 * t_sojourn)
   expect_equal(c3$clock, "semi-Markov")
+  expect_equal(c3$dependence, "history")
 
   c4 <- classify_hazard(~ log(0.1) + 0.5 * n_visits_ill, states = st)
   expect_equal(c4$dependence, "history")
@@ -25,6 +26,7 @@ test_that("classify_hazard reads the three name sets off the formula", {
 
   # looking at when the state was entered is also history dependence
   expect_equal(classify_hazard(~ log(0.1) - 0.2 * t_entry)$clock, "non-Markov")
+  expect_equal(classify_hazard(~ log(0.1) - 0.2 * t_entry)$dependence, "history")
   expect_equal(classify_hazard(~ log(0.1) + n_transitions, states = st)$clock,
     "non-Markov")
 

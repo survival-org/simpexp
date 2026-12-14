@@ -48,7 +48,9 @@ classify_hazard <- function(formula, covariates = character(), states = characte
 
   # Headline dependence, strongest first: a hazard that looks at the history
   # also looks at time, and saying "history" is the more informative of the two.
-  dependence <- if (length(hist)) {
+  # When the current state was entered is part of the history, so `t_entry` and
+  # `t_sojourn` count as such: unlike `t`, they differ between subjects.
+  dependence <- if (length(hist) || any(c("t_entry", "t_sojourn") %in% ts)) {
     "history"
   } else if (length(covs)) {
     "covariates"

@@ -22,6 +22,13 @@
   the origin, the terminal and censoring states, `max_transitions`,
   `keep_history`, the per-subject input data, and what `add_censoring()` used.
   Row subsetting and `rbind()` keep it; selecting columns drops it.
+* `add_censoring()` can be called repeatedly, and every step is applied again
+  when simulating from the result. Given times are reused by `id`, and `times`
+  given as a function is called again.
+* `summary()` reports a hazard that uses `t_sojourn` or `t_entry` as depending on
+  the subject's history.
+* A subject may enter exactly at a value of `cut` when a hazard uses, for
+  example, `log(t_sojourn)`; this used to be an error.
 * `print()` and `summary()` methods for the result. `print()` is compact at any
   size; `summary()` reports the realised transitions, the events and censoring
   by source, and -- read off the formulas with `all.vars()` -- whether the

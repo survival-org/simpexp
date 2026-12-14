@@ -11,9 +11,10 @@ add_censoring(data, times = NULL, rate = 0.1, keep_censoring_time = FALSE)
 \code{\link[=sim_pexp_cr]{sim_pexp_cr()}} or \code{\link[=sim_pexp_msm]{sim_pexp_msm()}}.}
 
 \item{times}{Either a numeric vector of censoring times, named by \code{id} or in
-the order of the subjects, or a function of the number of subjects
+the order of the subjects in \code{data}, or a function of the number of subjects
 returning such a vector. Defaults to exponential censoring times, see
-\code{rate}.}
+\code{rate}. When the result is simulated from again, a function is called
+again, whereas the times in a vector are reused for the same \code{id}s.}
 
 \item{rate}{Rate of the exponential censoring distribution, used when
 \code{times} is not given.}

@@ -41,11 +41,13 @@ test_that("add_censoring carries the attribute and records what it did", {
 
   by_rate <- add_censoring(sim, rate = 0.15)
   expect_false(is.null(attr(by_rate, "simpexp")))
-  expect_equal(attr(by_rate, "simpexp")$censoring$rate, 0.15)
-  expect_null(attr(by_rate, "simpexp")$censoring$times)
+  expect_length(attr(by_rate, "simpexp")$censoring, 1L)
+  expect_equal(attr(by_rate, "simpexp")$censoring[[1L]]$rate, 0.15)
+  expect_null(attr(by_rate, "simpexp")$censoring[[1L]]$times)
 
   by_times <- add_censoring(sim, times = rep(3, 100), keep_censoring_time = TRUE)
-  expect_equal(attr(by_times, "simpexp")$censoring$times, rep(3, 100))
-  expect_null(attr(by_times, "simpexp")$censoring$rate)
-  expect_true(attr(by_times, "simpexp")$censoring$keep_censoring_time)
+  step <- attr(by_times, "simpexp")$censoring[[1L]]
+  expect_equal(step$times, setNames(rep(3, 100), 1:100))
+  expect_null(step$rate)
+  expect_true(step$keep_censoring_time)
 })

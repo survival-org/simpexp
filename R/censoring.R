@@ -18,9 +18,10 @@
 #' @param data Simulated event histories, as returned by [sim_pexp()],
 #'   [sim_pexp_cr()] or [sim_pexp_msm()].
 #' @param times Either a numeric vector of censoring times, named by `id` or in
-#'   the order of the subjects, or a function of the number of subjects
+#'   the order of the subjects in `data`, or a function of the number of subjects
 #'   returning such a vector. Defaults to exponential censoring times, see
-#'   `rate`.
+#'   `rate`. When the result is simulated from again, a function is called
+#'   again, whereas the times in a vector are reused for the same `id`s.
 #' @param rate Rate of the exponential censoring distribution, used when
 #'   `times` is not given.
 #' @param keep_censoring_time Append the censoring time of each subject as the
@@ -43,14 +44,20 @@ add_censoring <- function(data, times = NULL, rate = 0.1,
                           keep_censoring_time = FALSE) {
   assert_data_frame(data, min.rows = 1L)
   ids <- unique(data$id)
-  if (is.function(times)) times <- times(length(ids))
+  generator <- if (is.function(times)) times else NULL
   drawn <- is.null(times)
+  if (!is.null(generator)) times <- generator(length(ids))
   if (drawn) {
     assert_number(rate, lower = 0)
     times <- rexp(length(ids), rate)
   }
-  assert_numeric(times, len = length(ids), any.missing = FALSE, lower = 0)
-  if (!is.null(names(times))) {
+  named <- !is.null(names(times))
+  assert_numeric(times, len = if (named) NULL else length(ids), any.missing = FALSE,
+    lower = 0)
+  # Given times are recorded by `id`: when simulating again, an earlier censoring
+  # step may leave other subjects, and matching by position would mix them up.
+  given <- if (named) times else stats::setNames(times, ids)
+  if (named) {
     times <- times[match(as.character(ids), names(times))]
     if (anyNA(times)) stop("`times` must be named by every `id` in `data`.", call. = FALSE)
   }
@@ -64,15 +71,23 @@ add_censoring <- function(data, times = NULL, rate = 0.1,
   out$status[censored] <- 0L
   out$to[censored]     <- NA
   out$transition[censored] <- NA
-  if (keep_censoring_time) out$censoring_time <- cens
+  if ("censoring_time" %in% names(out)) {
+    # kept in an earlier step: the earlier of the two times applies
+    out$censoring_time <- pmin(out$censoring_time, cens)
+  } else if (keep_censoring_time) {
+    out$censoring_time <- cens
+  }
   rownames(out) <- NULL
   # Record the step, so that summary() can report it and regeneration from the
-  # object is not silently a regeneration of the uncensored process.
+  # object is not silently a regeneration of the uncensored process. Steps are
+  # appended, because censoring can be added more than once, and a function is
+  # recorded as such, so that regeneration draws new times from it.
   if (!is.null(attr(out, "simpexp"))) {
-    attr(out, "simpexp")$censoring <- list(
+    step <- list(
       rate = if (drawn) rate else NULL,
-      times = if (drawn) NULL else times,
+      times = if (drawn) NULL else if (is.null(generator)) given else generator,
       keep_censoring_time = keep_censoring_time)
+    attr(out, "simpexp")$censoring <- c(attr(out, "simpexp")$censoring, list(step))
   }
   out
 }

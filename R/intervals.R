@@ -68,8 +68,9 @@ expand_intervals <- function(data, cut, entry = rep(0, nrow(data))) {
   n_int <- length(cut) - 1L
   lower <- cut[-length(cut)]
   upper <- cut[-1L]
-  # first interval of each subject: the one whose upper bound exceeds entry
-  first <- findInterval(entry, upper, left.open = TRUE) + 1L
+  # first interval of each subject: the one whose upper bound exceeds entry, so
+  # that entering exactly at a grid point does not give an interval of length 0
+  first <- findInterval(entry, upper) + 1L
   first <- pmin(first, n_int)
   times <- n_int - first + 1L
   row   <- rep.int(seq_len(nrow(data)), times)

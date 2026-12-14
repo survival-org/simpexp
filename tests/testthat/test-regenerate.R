@@ -79,10 +79,63 @@ test_that("censoring added after the fact is applied again", {
 
   set.seed(58); regen <- sim_pexp(cens)
   expect_lt(mean(regen$status), mean(orig$status))
-  expect_equal(attr(regen, "simpexp")$censoring$rate, 0.4)
+  expect_equal(attr(regen, "simpexp")$censoring[[1L]]$rate, 0.4)
   # given times are reapplied exactly
   fixed <- add_censoring(orig, times = rep(2, 2000))
   expect_true(all(sim_pexp(fixed)$tstop <= 2 + 1e-9))
+})
+
+test_that("censoring added in several steps is applied again in full", {
+  set.seed(60)
+  orig  <- sim_pexp(~ log(0.1), data.frame(id = 1:500), cut = seq(0, 10, by = 0.5))
+  twice <- add_censoring(add_censoring(orig, times = rep(2, 500)), rate = 0.1)
+  regen <- sim_pexp(twice)
+  expect_true(all(regen$tstop <= 2))
+  expect_true(any(regen$status == 0L & regen$tstop < 2))
+  expect_length(attr(regen, "simpexp")$censoring, 2L)
+  expect_true(any(grepl("given times, rate 0.1", capture.output(print(summary(twice))),
+    fixed = TRUE)))
+})
+
+test_that("a kept censoring time is the earliest of several steps", {
+  set.seed(63)
+  orig <- sim_pexp(~ log(0.01), data.frame(id = 1:50), cut = seq(0, 10, by = 0.5))
+  kept <- add_censoring(orig, times = rep(2, 50), keep_censoring_time = TRUE)
+  expect_true(all(add_censoring(kept, times = rep(5, 50))$censoring_time == 2))
+  expect_true(all(add_censoring(kept, times = rep(1, 50))$censoring_time == 1))
+})
+
+test_that("given censoring times stay with their subjects", {
+  set.seed(62)
+  # half of the subjects enter late, so the first step drops some of them, and
+  # other ones when it is drawn again
+  orig <- sim_pexp(~ log(0.01), data.frame(id = 1:40, t_entry = rep(c(0, 4), 20)),
+    cut = seq(0, 10, by = 0.5))
+  times <- setNames(seq(5, 9, length.out = 40), 1:40)
+  first <- add_censoring(orig, rate = 0.1)
+  expect_lt(length(unique(first$id)), 40L)
+  cens  <- add_censoring(first, times = rev(times), keep_censoring_time = TRUE)
+  for (d in simulate(cens, nsim = 5, seed = 1)) {
+    expect_equal(d$censoring_time, unname(times[as.character(d$id)]))
+  }
+
+  # without names, a subject that was dropped has no time on record
+  by_position <- add_censoring(first, times = rep(7, length(unique(first$id))))
+  expect_error(simulate(by_position, nsim = 20, seed = 1), "named by every")
+})
+
+test_that("censoring times from a function are drawn again", {
+  set.seed(61)
+  orig <- sim_pexp(~ log(0.01), data.frame(id = 1:200), cut = seq(0, 10, by = 0.5))
+  cens <- add_censoring(orig, times = function(n) runif(n, 2, 8),
+    keep_censoring_time = TRUE)
+  regen <- sim_pexp(cens)
+  expect_false(isTRUE(all.equal(regen$censoring_time, cens$censoring_time)))
+  expect_true(all(regen$censoring_time >= 2 & regen$censoring_time <= 8))
+  expect_true(is.function(attr(regen, "simpexp")$censoring[[1L]]$times))
+  expect_error(add_censoring(orig, times = function(n) NULL), "times")
+  # so new data may have a different number of subjects
+  expect_equal(nrow(sim_pexp(cens, data = data.frame(id = 1:10))), 10L)
 })
 
 test_that("simulate honours nsim and seed", {
