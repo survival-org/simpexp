@@ -15,7 +15,10 @@
 #'     refer to the same time point.}
 #'   \item{`t_entry`}{Time at which the current state was entered.}
 #'   \item{`t_sojourn`}{Time spent in the current state, `tend - t_entry`
-#'     ("clock reset").}
+#'     ("clock reset"). Like `t`, it is evaluated at the end of the current
+#'     interval of `cut`, and these intervals do not start anew when a state is
+#'     entered. The hazard therefore also depends on where in an interval the
+#'     state was entered. This matters less on a finer grid.}
 #'   \item{`interval`}{Index of the current interval in `cut`, so that a hazard
 #'     given as one value per interval can be used directly:
 #'     `~ log(rates[interval]) + 0.3 * x`.}

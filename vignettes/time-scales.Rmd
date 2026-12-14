@@ -84,6 +84,35 @@ The semi-Markov hazard of dying rises steeply within an episode, so very long
 episodes are rarer than in the Markov process. The longest observed episode
 lasts `r round(max(soj(semi)), 1)` instead of `r round(max(soj(markov)), 1)`.
 
+### Grid width and `t_sojourn`
+
+`t_sojourn` is evaluated at the end of the current interval of `cut`, and the
+intervals do not start anew when a state is entered. The simulation is exact for
+the resulting step function. As an approximation of a hazard that changes
+continuously with the time in the state, it has an error that depends on the
+grid width and on where in an interval the state was entered. If the total
+hazard of leaving a state increases with `t_sojourn`, the simulated sojourn times
+are too short on average.
+
+Here is the probability of staying in the state for more than 3 time units,
+for subjects who enter at time 0 or 0.33:
+
+```{r}
+p_stay <- function(by, entry, n = 20000) {
+  s <- sim_pexp(~ log(0.05) + 0.8 * t_sojourn,
+    data.frame(id = seq_len(n), t_entry = entry), cut = seq(0, 5, by = by))
+  mean(s$tstop - s$tstart > 3)
+}
+widths <- c(1, 0.5, 0.1)
+tab <- rbind(`entry at 0` = sapply(widths, p_stay, entry = 0),
+  `entry at 0.33` = sapply(widths, p_stay, entry = 0.33))
+colnames(tab) <- paste("width", widths)
+cbind(tab, continuous = exp(-0.05 * (exp(0.8 * 3) - 1) / 0.8)) |> round(3)
+```
+
+To see whether a grid is fine enough, simulate with half the grid width and
+compare the results.
+
 ## Non-Markov: history dependence
 
 A process whose hazards look further back than the current state and the time

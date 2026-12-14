@@ -20,7 +20,10 @@ so a hazard specified here and one estimated from the simulated data
 refer to the same time point.}
 \item{\code{t_entry}}{Time at which the current state was entered.}
 \item{\code{t_sojourn}}{Time spent in the current state, \code{tend - t_entry}
-("clock reset").}
+("clock reset"). Like \code{t}, it is evaluated at the end of the current
+interval of \code{cut}, and these intervals do not start anew when a state is
+entered. The hazard therefore also depends on where in an interval the
+state was entered. This matters less on a finer grid.}
 \item{\code{interval}}{Index of the current interval in \code{cut}, so that a hazard
 given as one value per interval can be used directly:
 \code{~ log(rates[interval]) + 0.3 * x}.}

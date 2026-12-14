@@ -63,10 +63,11 @@ msm_sim <- sim_pexp_msm(
 
 cens_msm <- add_censoring(msm_sim, rate = 0.1)
 n_episodes <- function(d) {
-  tb <- table(factor(table(d$id), levels = 1:6))
-  setNames(as.integer(tb), paste0("n=", 1:6))
+  n <- pmin(table(d$id), 7)
+  setNames(tabulate(n, 7), c(paste0("n=", 1:6), "n>6"))
 }
-rbind(uncensored = n_episodes(msm_sim), censored = n_episodes(cens_msm))
+rbind(`administrative only` = n_episodes(msm_sim),
+  `with add_censoring()` = n_episodes(cens_msm))
 ```
 
 ## Dependent censoring
