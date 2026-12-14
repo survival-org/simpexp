@@ -32,7 +32,7 @@ For a single event, `sim_pexp()` takes one formula for the log-hazard.
 The formula is ordinary R code, and `t` is the end of the current
 interval of `cut`. Here the baseline hazard increases over time, `x` has
 a non-linear effect, and the treatment effect declines and changes sign
-at `t = 6`:
+at *t* = 6:
 
 ``` r
 library(simpexp)

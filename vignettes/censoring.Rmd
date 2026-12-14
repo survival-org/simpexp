@@ -111,7 +111,7 @@ dep <- sim_pexp_cr(
 table(to = dep$to, status = dep$status, useNA = "ifany")
 ```
 
-For frail subjects, the event hazard is multiplied by `exp(1)` (about 2.7) and the hazard of loss to follow-up by `exp(1.2)` (about 3.3).
+For frail subjects, the event hazard is multiplied by `exp(1)` (about `r round(exp(1), 1)`) and the hazard of loss to follow-up by `exp(1.2)` (about `r round(exp(1.2), 1)`).
 Because `lost` is named in `censoring_states`, its episodes get `status = 0`, like the administratively censored ones.
 `to` distinguishes the two: it is `lost` for loss to follow-up and `NA` for administrative censoring.
 
@@ -152,7 +152,7 @@ round(cbind(t = tt, truth = sapply(tt, S_true),
   independent = km_i$surv, se = km_i$std.err), 4)
 ```
 
-In units of the standard error, the deviations from the truth grow over time under dependent censoring and reach several standard errors at `t = 6`; under independent censoring they stay within two standard errors:
+In units of the standard error, the deviations from the truth are:
 
 ```{r, eval = has("survival")}
 z <- rbind(
@@ -160,6 +160,8 @@ z <- rbind(
   independent = (km_i$surv - sapply(tt, S_true)) / km_i$std.err)
 round(`colnames<-`(z, paste0("t=", tt)), 2)
 ```
+
+Under dependent censoring they grow over time and reach `r round(z["dependent", length(tt)], 1)` standard errors at *t* = `r max(tt)`; under independent censoring the largest absolute deviation is `r round(max(abs(z["independent", ])), 1)` standard errors.
 
 Censoring depends on the event process only through `frail`, so it is independent within each group, and the Kaplan-Meier estimator stratified by `frail` is close to the true survival function of each group.
 Averaging the two curves with the group proportions as weights would give an estimate of marginal survival.
@@ -191,7 +193,7 @@ dep_msm <- sim_pexp_msm(
 table(dep_msm$to, useNA = "ifany")
 ```
 
-For a given `x`, the dropout hazard is 2.5 times as high while ill as while healthy.
+For a given `x`, the dropout hazard is `r 0.20 / 0.08` times as high while ill as while healthy.
 The observed dropout rates also differ between the states:
 
 ```{r}
@@ -199,7 +201,8 @@ drop_rate <- function(d, state) {
   e <- d[d$from == state, ]
   sum(e$to == "dropout", na.rm = TRUE) / sum(e$tstop - e$tstart)
 }
-c(healthy = drop_rate(dep_msm, "healthy"), ill = drop_rate(dep_msm, "ill"))
+observed <- c(healthy = drop_rate(dep_msm, "healthy"), ill = drop_rate(dep_msm, "ill"))
+observed
 ```
 
 An occurrence/exposure rate weights each subject by its time at risk, so here it estimates the baseline rate times the *exposure-weighted* mean of `exp(0.5 * x)`.
@@ -210,13 +213,14 @@ ew <- function(d, state) {
   e <- d[d$from == state, ]
   sum(exp(0.5 * e$x) * (e$tstop - e$tstart)) / sum(e$tstop - e$tstart)
 }
-rbind(
+expected <- rbind(
   `exposure-weighted` = c(healthy = 0.08, ill = 0.20) *
     c(ew(dep_msm, "healthy"), ew(dep_msm, "ill")),
   `baseline distribution` = c(healthy = 0.08, ill = 0.20) * exp(0.5^2 / 2))
+expected
 ```
 
-The observed rates are within a few percent of the exposure-weighted row, while the mean over the baseline distribution is roughly 15% above the exposure-weighted value for `ill`.
+The observed rates differ from the exposure-weighted row by at most `r round(100 * max(abs(observed / expected["exposure-weighted", ] - 1)), 1)`%, while the mean over the baseline distribution is `r round(100 * (expected["baseline distribution", "ill"] / expected["exposure-weighted", "ill"] - 1))`% above the exposure-weighted value for `ill`.
 
 Both `dropout` and `dead` end the trajectory.
 Entering `dropout` gives `status = 0` because it is named in `censoring_states`; entering `dead` gives `status = 1`:

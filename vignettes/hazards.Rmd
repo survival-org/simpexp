@@ -83,7 +83,7 @@ Inside the formula they are computed from the interval-expanded rows, which resc
 ## 2. Time-varying effects
 
 An effect that changes over follow-up is an interaction with a time scale.
-Here the log hazard ratio for treatment is `0.9 - 0.15 * t`, which decreases, is zero at `t = 6` and negative afterwards:
+Here the log hazard ratio for treatment is `0.9 - 0.15 * t`, which decreases, is zero at *t* = `r 0.9 / 0.15` and negative afterwards:
 
 ```{r}
 dft <- data.frame(trt = rbinom(4000, 1, 0.5))
