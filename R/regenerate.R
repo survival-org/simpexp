@@ -56,7 +56,11 @@ regenerate_sim <- function(object, overrides = list()) {
   # added after the fact is added again, step by step: with a rate or a function
   # it is redrawn, with given times it is reapplied by `id`, which only fits data
   # with the same subjects.
-  for (cens in spec$censoring) {
+  # Objects censored before steps were recorded as a list hold a single step
+  # with named fields; treat it as a list of one.
+  steps <- spec$censoring
+  if (!is.null(names(steps))) steps <- list(steps)
+  for (cens in steps) {
     out <- if (is.null(cens$times)) {
       add_censoring(out, rate = cens$rate,
         keep_censoring_time = cens$keep_censoring_time)

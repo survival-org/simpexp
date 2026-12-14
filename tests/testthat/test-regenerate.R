@@ -138,6 +138,19 @@ test_that("censoring times from a function are drawn again", {
   expect_equal(nrow(sim_pexp(cens, data = data.frame(id = 1:10))), 10L)
 })
 
+test_that("objects with a single recorded censoring step are simulated again", {
+  set.seed(64)
+  orig <- sim_pexp(~ log(0.1), data.frame(id = 1:200), cut = seq(0, 10, by = 0.5))
+  old  <- add_censoring(orig, times = rep(2, 200))
+  spec <- attr(old, "simpexp")
+  spec$censoring <- spec$censoring[[1L]]
+  spec$censoring$times <- unname(spec$censoring$times)
+  attr(old, "simpexp") <- spec
+  regen <- sim_pexp(old)
+  expect_true(all(regen$tstop <= 2))
+  expect_length(attr(regen, "simpexp")$censoring, 1L)
+})
+
 test_that("simulate honours nsim and seed", {
   set.seed(59)
   orig <- sim_pexp(~ log(0.2) - 0.3 * x, data.frame(x = rnorm(150)),
