@@ -84,21 +84,40 @@ split_hazard_formula <- function(formula) {
   }
 }
 
+# The summands of a `+` expression, as a list of expressions. Walking the tree
+# is what keeps a long cumulative part intact: deparsing it and splitting the
+# text again breaks terms across lines, which silently turns the second term's
+# first argument into `+tz2`.
+flatten_plus <- function(e) {
+  if (is.call(e) && identical(e[[1L]], quote(`+`)) && length(e) == 3L) {
+    c(flatten_plus(e[[2L]]), flatten_plus(e[[3L]]))
+  } else {
+    list(e)
+  }
+}
+
 # Evaluate the `fcumu()` terms of the cumulative part into `pexp_cumu` objects.
-# The terms are evaluated in the formula's environment, which is where the
-# user's `f_xyz` and `ll_fun` live.
+# Each term is checked to be a call to `fcumu()` before it is evaluated, so
+# that something else there is reported as what it is rather than failing
+# somewhere inside the evaluation of an expression that was never meant to be
+# one. They are evaluated in the formula's environment, where the user's
+# `f_xyz` and `ll_fun` live.
 parse_cumulative <- function(cumu, env) {
   if (is.null(cumu)) return(list())
-  labels <- attr(stats::terms(stats::reformulate(deparse(cumu))), "term.labels")
-  out <- lapply(labels, function(lb) {
-    term <- eval(parse(text = lb)[[1L]], envir = env)
-    if (!inherits(term, "pexp_cumu")) {
+  terms <- flatten_plus(cumu)
+  out <- lapply(terms, function(e) {
+    if (!(is.call(e) && identical(e[[1L]], quote(fcumu)))) {
       stop("The part of a hazard formula after `|` must be a sum of ",
-        "`fcumu()` terms; got `", lb, "`.", call. = FALSE)
+        "`fcumu()` terms; got `", deparse1(e), "`.", call. = FALSE)
+    }
+    term <- eval(e, envir = env)
+    if (!inherits(term, "pexp_cumu")) {
+      stop("`", deparse1(e), "` did not evaluate to an `fcumu()` term.",
+        call. = FALSE)
     }
     term
   })
-  names(out) <- labels
+  names(out) <- vapply(terms, deparse1, character(1))
   out
 }
 

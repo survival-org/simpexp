@@ -7,7 +7,9 @@ test_that("the specification is attached and complete", {
   expect_s3_class(spec, "simpexp_spec")
   expect_setequal(names(spec),
     c("transitions", "cut", "origin", "terminal_states", "censoring_states",
-      "max_transitions", "keep_history", "data", "covariates", "censoring"))
+      "max_transitions", "keep_history", "data", "covariates", "exposures",
+      "censoring"))
+  expect_equal(spec$exposures, character(0))
   expect_s3_class(spec$transitions[[1L]], "pexp_transition")
   expect_equal(spec$cut, seq(0, 10, by = 0.5))
   expect_equal(nrow(spec$data), 100L)
